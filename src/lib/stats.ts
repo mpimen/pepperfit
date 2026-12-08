@@ -1,0 +1,64 @@
+import type { Workout, WorkoutSet } from '../db/types'
+
+/** 1RM estimado (Epley). */
+export function estimate1RM(weightKg: number, reps: number): number {
+  if (reps <= 0 || weightKg <= 0) return 0
+  if (reps === 1) return weightKg
+  return weightKg * (1 + reps / 30)
+}
+
+export function setVolume(s: Pick<WorkoutSet, 'weightKg' | 'reps'>): number {
+  return (s.weightKg ?? 0) * (s.reps ?? 0)
+}
+
+export function workoutVolume(w: Workout): number {
+  let total = 0
+  for (const e of w.exercises) for (const s of e.sets) if (s.completed && s.type !== 'warmup') total += setVolume(s)
+  return total
+}
+
+export function workoutSetCount(w: Workout): number {
+  return w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0)
+}
+
+export interface ExerciseBests {
+  maxWeight: number
+  best1RM: number
+  bestSetVolume: number
+  maxReps: number
+}
+
+export function exerciseBests(finished: Workout[], exerciseId: string, before?: number): ExerciseBests {
+  const b: ExerciseBests = { maxWeight: 0, best1RM: 0, bestSetVolume: 0, maxReps: 0 }
+  for (const w of finished) {
+    if (before !== undefined && w.startedAt >= before) continue
+    for (const e of w.exercises) {
+      if (e.exerciseId !== exerciseId) continue
+      for (const s of e.sets) {
+        if (!s.completed || s.type === 'warmup') continue
+        const kg = s.weightKg ?? 0
+        const reps = s.reps ?? 0
+        b.maxWeight = Math.max(b.maxWeight, kg)
+        b.maxReps = Math.max(b.maxReps, reps)
+        b.best1RM = Math.max(b.best1RM, estimate1RM(kg, reps))
+        b.bestSetVolume = Math.max(b.bestSetVolume, kg * reps)
+      }
+    }
+  }
+  return b
+}
+
+/** Nº de récords personales (peso máx. o 1RM estimado) batidos en un entreno. */
+export function countPRs(workout: Workout, allFinished: Workout[]): number {
+  let prs = 0
+  const seen = new Set<string>()
+  for (const e of workout.exercises) {
+    if (seen.has(e.exerciseId)) continue
+    seen.add(e.exerciseId)
+    const prev = exerciseBests(allFinished, e.exerciseId, workout.startedAt)
+    if (prev.maxWeight === 0 && prev.best1RM === 0) continue // primera vez: no cuenta como PR
+    const cur = exerciseBests([workout], e.exerciseId)
+    if (cur.maxWeight > prev.maxWeight || cur.best1RM > prev.best1RM + 0.01) prs++
+  }
+  return prs
+}

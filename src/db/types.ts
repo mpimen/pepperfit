@@ -1,0 +1,130 @@
+export type SetType = 'normal' | 'warmup' | 'dropset' | 'failure'
+
+export const MUSCLE_GROUPS = [
+  'Pecho',
+  'Espalda',
+  'Hombros',
+  'Bíceps',
+  'Tríceps',
+  'Antebrazo',
+  'Cuádriceps',
+  'Isquiotibiales',
+  'Glúteos',
+  'Gemelos',
+  'Abdominales',
+  'Cuerpo completo',
+  'Cardio',
+] as const
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
+
+export const EQUIPMENT = [
+  'Barra',
+  'Mancuernas',
+  'Máquina',
+  'Polea',
+  'Peso corporal',
+  'Kettlebell',
+  'Banda',
+  'Otro',
+] as const
+export type Equipment = (typeof EQUIPMENT)[number]
+
+interface Timestamps {
+  createdAt: number
+  updatedAt: number
+}
+
+export interface Exercise extends Timestamps {
+  id: string
+  name: string
+  muscleGroup: MuscleGroup
+  equipment: Equipment
+  isCustom: boolean
+}
+
+export interface RoutineExercise {
+  id: string
+  exerciseId: string
+  sets: number
+  repsMin: number | null
+  repsMax: number | null
+  restSeconds: number
+  notes: string
+  /** salto de peso propio; null = por defecto según material */
+  incrementKg?: number | null
+}
+
+export interface Routine extends Timestamps {
+  id: string
+  name: string
+  notes: string
+  exercises: RoutineExercise[]
+}
+
+/** Valores de la sesión anterior, usados como sugerencia (placeholder). */
+export interface SetSuggestion {
+  weightKg: number | null
+  reps: number | null
+}
+
+export interface WorkoutSet {
+  id: string
+  type: SetType
+  weightKg: number | null
+  reps: number | null
+  completed: boolean
+  previous: SetSuggestion | null
+  /** objetivo de hoy calculado por el entrenador (sobrecarga progresiva) */
+  target?: SetSuggestion | null
+}
+
+export type ProgressionKind = 'increase' | 'reps' | 'stalled' | 'deload' | 'new' | 'bodyweight'
+
+export interface CoachHint {
+  kind: ProgressionKind
+  message: string
+}
+
+export interface WorkoutExercise {
+  id: string
+  exerciseId: string
+  restSeconds: number
+  notes: string
+  sets: WorkoutSet[]
+  coach?: CoachHint | null
+}
+
+export type WorkoutStatus = 'active' | 'finished'
+
+export interface Workout extends Timestamps {
+  id: string
+  routineId: string | null
+  name: string
+  status: WorkoutStatus
+  startedAt: number
+  finishedAt: number | null
+  notes: string
+  exercises: WorkoutExercise[]
+}
+
+export type Goal = 'hipertrofia' | 'fuerza' | 'mixto'
+
+export interface WeekPlanItem {
+  routineId: string
+  timesPerWeek: number
+}
+
+export interface Settings {
+  defaultRestSeconds: number
+  goal: Goal
+  progressionHints: boolean
+  /** vacío = todas las rutinas una vez por semana */
+  weekPlan: WeekPlanItem[]
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  defaultRestSeconds: 90,
+  goal: 'mixto',
+  progressionHints: true,
+  weekPlan: [],
+}

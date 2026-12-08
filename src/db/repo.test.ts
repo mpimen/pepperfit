@@ -1,0 +1,93 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from './schema'
+import { finishWorkout, newRoutineExercise, saveRoutine, startWorkoutFromRoutine } from './repo'
+import type { Workout } from './types'
+
+const BENCH = 'ex-press-banca'
+const SQUAT = 'ex-sentadilla'
+
+async function logAndFinish(w: Workout, values: [number, number][][]) {
+  const filled: Workout = {
+    ...w,
+    exercises: w.exercises.map((e, i) => ({
+      ...e,
+      sets: e.sets.map((s, k) => {
+        const v = values[i]?.[k]
+        return v ? { ...s, weightKg: v[0], reps: v[1], completed: true } : s
+      }),
+    })),
+  }
+  return finishWorkout(filled)
+}
+
+describe('sugerencias de la sesión anterior', () => {
+  beforeEach(async () => {
+    await Promise.all([db.routines.clear(), db.workouts.clear()])
+  })
+
+  it('al repetir una rutina, cada serie sugiere kg y reps de la última sesión', async () => {
+    const routine = await saveRoutine({
+      id: 'r1',
+      name: 'Pierna y pecho',
+      notes: '',
+      exercises: [newRoutineExercise(BENCH, 90), newRoutineExercise(SQUAT, 120)],
+    })
+
+    const first = await startWorkoutFromRoutine(routine.id)
+    expect(first.exercises[0].sets).toHaveLength(3)
+    expect(first.exercises[0].sets.every((s) => s.previous === null)).toBe(true)
+    await logAndFinish(first, [
+      [[60, 10], [60, 9], [60, 8]],
+      [[100, 5], [100, 5], [100, 5]],
+    ])
+
+    // Segunda sesión, más reciente, con otros pesos
+    const second = await startWorkoutFromRoutine(routine.id)
+    await db.workouts.update(second.id, { startedAt: first.startedAt + 1000 })
+    await logAndFinish({ ...second, startedAt: first.startedAt + 1000 }, [
+      [[62.5, 8], [62.5, 8], [62.5, 7]],
+      [[105, 5], [105, 4], [105, 4]],
+    ])
+
+    const third = await startWorkoutFromRoutine(routine.id)
+    expect(third.exercises[0].sets.map((s) => s.previous)).toEqual([
+      { weightKg: 62.5, reps: 8 },
+      { weightKg: 62.5, reps: 8 },
+      { weightKg: 62.5, reps: 7 },
+    ])
+    expect(third.exercises[1].sets[0].previous).toEqual({ weightKg: 105, reps: 5 })
+    // los campos editables empiezan vacíos (la sugerencia se muestra como placeholder)
+    expect(third.exercises[0].sets[0].weightKg).toBeNull()
+  })
+
+  it('las series no completadas no se guardan al terminar', async () => {
+    const routine = await saveRoutine({ id: 'r2', name: 'Pecho', notes: '', exercises: [newRoutineExercise(BENCH, 90)] })
+    const w = await startWorkoutFromRoutine(routine.id)
+    const done = await logAndFinish(w, [[[50, 10]]])
+    expect(done.status).toBe('finished')
+    expect(done.exercises[0].sets).toHaveLength(1)
+  })
+
+  it('tras llegar al tope del rango en todas las series, el siguiente entreno propone subir peso', async () => {
+    const routine = await saveRoutine({
+      id: 'r3',
+      name: 'Press',
+      notes: '',
+      exercises: [{ ...newRoutineExercise('bench-press', 120), repsMin: 6, repsMax: 10 }],
+    })
+    const w = await startWorkoutFromRoutine(routine.id)
+    expect(w.exercises[0].coach?.kind).toBe('new')
+    await logAndFinish(w, [[[80, 10], [80, 10], [80, 10]]])
+
+    const next = await startWorkoutFromRoutine(routine.id)
+    expect(next.exercises[0].coach?.kind).toBe('increase')
+    expect(next.exercises[0].sets.map((s) => s.target)).toEqual([
+      { weightKg: 82.5, reps: 6 },
+      { weightKg: 82.5, reps: 6 },
+      { weightKg: 82.5, reps: 6 },
+    ])
+    // "Anterior" sigue mostrando lo que hiciste
+    expect(next.exercises[0].sets[0].previous).toEqual({ weightKg: 80, reps: 10 })
+  })
+})
