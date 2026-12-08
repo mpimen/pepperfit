@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useActiveWorkout, useExerciseMap, useRoutines } from '../db/hooks'
+import { useActiveWorkout, useExerciseMap, useFinishedWorkouts, useRoutines, useSettings } from '../db/hooks'
+import { needsBackupReminder } from '../lib/backup'
 import { deleteRoutine, saveRoutine, startEmptyWorkout, startWorkoutFromRoutine } from '../db/repo'
 import type { Routine } from '../db/types'
 import { uid } from '../lib/id'
@@ -10,6 +11,9 @@ export default function WorkoutHome() {
   const routines = useRoutines()
   const exMap = useExerciseMap()
   const active = useActiveWorkout()
+  const finished = useFinishedWorkouts()
+  const settings = useSettings()
+  const remindBackup = !!finished && !!settings && needsBackupReminder(finished.length, settings.lastBackupAt)
   const navigate = useNavigate()
   const [menu, setMenu] = useState<Routine | null>(null)
   const [blocked, setBlocked] = useState(false)
@@ -28,6 +32,11 @@ export default function WorkoutHome() {
     <>
       <Header title="Entrenar" />
       <div className="space-y-6 p-4">
+        {remindBackup && (
+          <Link to="/settings" className="block rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
+            <b>Haz una copia de seguridad.</b> Tus entrenos solo están en este dispositivo; exporta una copia en Ajustes para no perderlos.
+          </Link>
+        )}
         <button
           className="flex w-full items-center gap-4 rounded-2xl bg-gradient-to-br from-accent to-orange-500 p-5 text-left text-white shadow-lg shadow-accent/25 transition active:scale-[0.99]"
           onClick={() => start()}

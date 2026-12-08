@@ -3,6 +3,7 @@ import { useSettings } from '../db/hooks'
 import { exportAll, importAll, setSetting } from '../db/repo'
 import { formatClock } from '../lib/format'
 import { GOALS } from '../coach/goals'
+import { backupLabel } from '../lib/backup'
 import type { Goal } from '../db/types'
 import { Button, Card, Header, Spinner } from '../components/ui'
 
@@ -22,6 +23,7 @@ export default function Settings() {
     a.download = `pepperfit-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
+    await setSetting('lastBackupAt', Date.now())
     setMsg(`Exportados ${data.workouts.length} entrenos y ${data.routines.length} rutinas.`)
   }
 
@@ -96,6 +98,7 @@ export default function Settings() {
           <p className="text-sm text-muted">
             Tus datos se guardan solo en este dispositivo. Exporta de vez en cuando para no perderlos (o para pasarlos a otro móvil).
           </p>
+          <p className="text-sm font-medium text-ink-2">{backupLabel(settings.lastBackupAt)}</p>
           <div className="flex gap-2">
             <Button className="flex-1" onClick={doExport}>
               Exportar

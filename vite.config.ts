@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  // GitHub Pages sirve la app en https://<usuario>.github.io/pepperfit/
+  base: '/pepperfit/',
   plugins: [
     react(),
     tailwindcss(),
@@ -21,7 +23,8 @@ export default defineConfig({
         background_color: '#f3f4f7',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: '/pepperfit/',
+        scope: '/pepperfit/',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },

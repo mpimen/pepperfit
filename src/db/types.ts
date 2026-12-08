@@ -120,6 +120,8 @@ export interface Settings {
   progressionHints: boolean
   /** vacío = todas las rutinas una vez por semana */
   weekPlan: WeekPlanItem[]
+  /** timestamp de la última exportación de copia de seguridad */
+  lastBackupAt: number | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -127,4 +129,5 @@ export const DEFAULT_SETTINGS: Settings = {
   goal: 'mixto',
   progressionHints: true,
   weekPlan: [],
+  lastBackupAt: null,
 }
