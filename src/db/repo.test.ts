@@ -91,3 +91,32 @@ describe('sugerencias de la sesión anterior', () => {
     expect(next.exercises[0].sets[0].previous).toEqual({ weightKg: 80, reps: 10 })
   })
 })
+
+describe('catálogo de ejercicios', () => {
+  it('al abrir una base existente se añaden los del catálogo que faltan, sin pisar lo editado', async () => {
+    const { createDb } = await import('./schema')
+    const { SEED_EXERCISES } = await import('./seed-exercises')
+    const name = 'pepperfit-seed-test'
+    const first = createDb(name)
+    await first.open()
+    expect(await first.exercises.count()).toBe(SEED_EXERCISES.length)
+
+    // simula una base de una versión anterior: falta un ejercicio y otro está renombrado
+    await first.exercises.delete('pendulum-squat')
+    await first.exercises.update('belt-squat', { name: 'Mi belt squat' })
+    first.close()
+
+    const reopened = createDb(name)
+    await reopened.open()
+    expect(await reopened.exercises.count()).toBe(SEED_EXERCISES.length)
+    expect((await reopened.exercises.get('pendulum-squat'))?.name).toBe('Sentadilla pendular')
+    expect((await reopened.exercises.get('belt-squat'))?.name).toBe('Mi belt squat')
+    reopened.close()
+  })
+
+  it('los ids del catálogo son únicos', async () => {
+    const { SEED_EXERCISES } = await import('./seed-exercises')
+    const ids = SEED_EXERCISES.map(([id]) => id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+})

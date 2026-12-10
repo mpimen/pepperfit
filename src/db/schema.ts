@@ -14,6 +14,22 @@ export type PepperDB = Dexie & {
   settings: EntityTable<SettingRow, 'key'>
 }
 
+/** Añade los ejercicios del catálogo que no existan todavía (por id). */
+export async function ensureSeedExercises(db: PepperDB) {
+  const have = new Set(await db.exercises.toCollection().primaryKeys())
+  const now = Date.now()
+  const missing = SEED_EXERCISES.filter(([id]) => !have.has(id)).map(([id, name, muscleGroup, equipment]) => ({
+    id,
+    name,
+    muscleGroup,
+    equipment,
+    isCustom: false,
+    createdAt: now,
+    updatedAt: now,
+  }))
+  if (missing.length) await db.exercises.bulkAdd(missing)
+}
+
 export function createDb(name = 'pepperfit'): PepperDB {
   const db = new Dexie(name) as PepperDB
   db.version(1).stores({
@@ -22,20 +38,9 @@ export function createDb(name = 'pepperfit'): PepperDB {
     workouts: 'id, routineId, status, startedAt',
     settings: 'key',
   })
-  db.on('populate', (tx) => {
-    const now = Date.now()
-    tx.table('exercises').bulkAdd(
-      SEED_EXERCISES.map(([id, name, muscleGroup, equipment]) => ({
-        id,
-        name,
-        muscleGroup,
-        equipment,
-        isCustom: false,
-        createdAt: now,
-        updatedAt: now,
-      })),
-    )
-  })
+  // Idempotente: crea el catálogo en una base nueva y añade los ejercicios que falten en una existente
+  // (p. ej. máquinas añadidas en una versión posterior). Nunca pisa nombres editados por el usuario.
+  db.on('ready', () => ensureSeedExercises(db))
   return db
 }
 

@@ -14,10 +14,12 @@ import {
   updateRoutineFromWorkout,
 } from '../db/repo'
 import type { SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/types'
-import { formatClock, formatVolume } from '../lib/format'
-import { workoutSetCount, workoutVolume } from '../lib/stats'
+import { formatClock } from '../lib/format'
+import { unlockAudio } from '../lib/alert'
+import { loadRest, saveRest, type RestState } from '../lib/rest'
+import { workoutSetCount } from '../lib/stats'
 import { ExercisePicker } from '../components/ExercisePicker'
-import { RestTimer, loadRest, saveRest, type RestState } from '../components/RestTimer'
+import { RestTimer } from '../components/RestTimer'
 import { SET_GRID, SetRow } from '../components/SetRow'
 import { CoachPill } from '../components/CoachPill'
 import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
@@ -94,6 +96,8 @@ export default function ActiveWorkout() {
     const reps = set.reps ?? hint?.reps ?? null
     if (reps === null) return // nada que apuntar
     updateSet(i, s, { completed: true, weightKg, reps })
+    // el audio solo se puede desbloquear dentro de un gesto del usuario (iOS): este tap es el momento
+    unlockAudio()
     if (ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds })
   }
 
@@ -142,18 +146,17 @@ export default function ActiveWorkout() {
         }
       />
 
-      <div className="mx-4 mt-4 grid grid-cols-3 divide-x divide-line rounded-2xl bg-card py-3 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-line/60">
+      <div className="mx-4 mt-4 grid grid-cols-2 divide-x divide-line rounded-2xl bg-card py-3 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-line/60">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Duración</div>
           <div className="mt-0.5 text-lg font-bold tabular-nums text-accent">{formatClock((now - w.startedAt) / 1000)}</div>
         </div>
         <div>
-          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Volumen</div>
-          <div className="mt-0.5 text-lg font-bold tabular-nums">{formatVolume(workoutVolume(w))}</div>
-        </div>
-        <div>
           <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Series</div>
-          <div className="mt-0.5 text-lg font-bold tabular-nums">{completed}</div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums">
+            {completed}
+            <span className="text-faint">/{completed + pending}</span>
+          </div>
         </div>
       </div>
 

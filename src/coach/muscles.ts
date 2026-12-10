@@ -107,6 +107,23 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'ab-wheel': P({ Abdominales: 1 }),
   'russian-twist': P({ Abdominales: 1 }),
 
+  // Máquinas (los aislados usan el perfil por grupo muscular)
+  'converging-chest-press': P({ Pecho: 1, Tríceps: 0.5, Hombros: 0.5 }, true),
+  'multi-press': P({ Pecho: 1, Tríceps: 0.5, Hombros: 0.5 }, true),
+  'diverging-lat-pulldown': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'diverging-seated-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'assisted-pull-up': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'low-row-plate': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'incline-lever-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'high-row': P({ Espalda: 1, Bíceps: 0.5, Hombros: 0.5 }, true),
+  't-bar-row-machine': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  'converging-shoulder-press': P({ Hombros: 1, Tríceps: 0.5 }, true),
+  'assisted-dips': P({ Tríceps: 1, Pecho: 0.5, Hombros: 0.5 }, true),
+  'pendulum-squat': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
+  'belt-squat': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
+  'machine-hip-thrust': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
+  'standing-hip-thrust-machine': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
+
   'kettlebell-swing': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
   'farmers-walk': P({ Antebrazo: 1, Espalda: 0.5 }, true),
   'power-clean': P({ Glúteos: 0.5, Cuádriceps: 0.5, Isquiotibiales: 0.5, Espalda: 0.5 }, true, true),

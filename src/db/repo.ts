@@ -2,7 +2,7 @@
  * Único punto de acceso a los datos. Si en el futuro hay sync en la nube,
  * se cambia aquí sin tocar las pantallas.
  */
-import { db } from './schema'
+import { db, ensureSeedExercises } from './schema'
 import {
   DEFAULT_SETTINGS,
   type Equipment,
@@ -311,4 +311,6 @@ export async function importAll(data: unknown) {
     await db.workouts.bulkPut(b.workouts!)
     if (Array.isArray(b.settings)) await db.settings.bulkPut(b.settings)
   })
+  // una copia antigua no incluye los ejercicios del catálogo añadidos después
+  await ensureSeedExercises(db)
 }
