@@ -1,2 +1,53 @@
-[caveman: aged Write/Edit input archived (5127 bytes) — use caveman_retrieve for verbatim bytes]
-<<ccr:ccr_0d5cf7a5c1bee22cac3d1eaf05f85b57>>
+# PepperFit
+
+App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador". Uso personal de Marc, pensada para el móvil
+(iPhone) en el gimnasio, incluso sin cobertura. Interfaz y textos en español. Publicada en https://mpimen.github.io/pepperfit/
+(repo público `mpimen/pepperfit`, rama `main`).
+
+## Qué hace
+- **Entrenar:** rutinas; al empezar una, cada serie lleva kg/reps sugeridos (objetivo de sobrecarga progresiva o, si no hay, lo de la última sesión). ✓ acepta lo sugerido.
+- **Temporizador de descanso** al marcar una serie; historial con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
+- **Entrenador** (`/coach`): nota por rutina y por semana, series semanales por músculo, y progresión (doble progresión) por ejercicio.
+- **Ajustes:** objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, exportar/importar copia JSON, recordatorio de copia.
+
+## Stack
+React 19 + TypeScript + Vite, Tailwind v4, Dexie (IndexedDB), react-router (`HashRouter`), vite-plugin-pwa, vitest + fake-indexeddb, oxlint.
+Sin backend ni cuentas: **todos los datos viven en IndexedDB del dispositivo** (el móvil y el ordenador no comparten datos; Safari y la app
+instalada tampoco). Unidades: solo kg.
+
+## Comandos
+```bash
+npm run dev       # http://localhost:5173/pepperfit/
+npm test          # vitest run
+npm run build     # tsc -b && vite build  → dist/
+npm run preview   # sirve dist/
+npm run lint      # oxlint (avisos de estilo conocidos, sin errores)
+```
+
+## Estructura (`src/`)
+- `db/` — `types.ts` (modelo y `DEFAULT_SETTINGS`), `schema.ts` (Dexie + `ensureSeedExercises`), `repo.ts` (**todo el acceso a datos**: rutinas, entrenos, ajustes, export/import), `seed-exercises.ts` (catálogo), `hooks.ts` (live queries).
+- `coach/` — lógica pura y testeada: `progression.ts`, `rating.ts`, `muscles.ts` (músculos por ejercicio, incrementos de peso), `goals.ts`.
+- `lib/` — utilidades puras: `suggestions.ts` (valores de la sesión anterior), `stats.ts`, `rest.ts` (estado del descanso), `alert.ts` (audio), `backup.ts`, `format.ts`, `id.ts`.
+- `pages/` y `components/` — pantallas y piezas de UI. `components/confirm.tsx` = diálogos de confirmación.
+- Tests junto al código (`*.test.ts`). Los de `db/` usan fake-indexeddb (`vite.config.ts` → `test.setupFiles`).
+
+## Reglas y trampas (aprendidas)
+- **No usar `confirm()` / `alert()` nativos:** en iOS (Safari y app instalada) fallan o se silencian. Usar `useConfirm()` de `components/confirm.tsx`.
+- **Audio en iOS:** un `AudioContext` solo suena si se crea/reanuda dentro de un gesto del usuario → `unlockAudio()` (en `lib/alert.ts`) se llama al marcar ✓.
+  Con el móvil bloqueado o en otra app **no hay aviso fiable** sin servidor de notificaciones push (descartado de momento). La vibración no existe en iOS.
+- **`base: '/pepperfit/'`** en `vite.config.ts` (GitHub Pages sirve bajo ese subpath); mantenerlo al tocar la config. Rutas con `HashRouter`.
+- **Service worker:** `registerType: 'autoUpdate'` y `main.tsx` comprueba actualizaciones al volver a la app y cada hora (una PWA de iOS se reanuda sin recargar).
+- **Catálogo:** los ids de `seed-exercises.ts` son estables y no se reutilizan. `ensureSeedExercises` es idempotente (añade lo que falte, no pisa ediciones) y se llama al abrir la base y tras importar.
+- **Esquema Dexie:** solo hay `version(1)`; los campos nuevos de `Settings` se añaden en `DEFAULT_SETTINGS` (se guardan como filas clave/valor, sin migración). Si cambian los índices, hay que subir la versión.
+- Los guardados del entreno en curso son inmediatos (efecto en `ActiveWorkout.tsx`); no reintroducir un debounce, perdería datos al cerrar la app.
+
+## Despliegue
+Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → GitHub Pages). Un deploy con tests rotos no se publica.
+
+## Git
+- Identidad configurada solo en este repo. No se versionan `.agents/` ni `skills-lock.json` (los crea la instalación de skills).
+- Hacer commit/push solo cuando Marc lo pida.
+
+## Fuera de alcance / próximas fases
+Pendiente (solo si Marc lo pide): gráficas de evolución, calendario, peso corporal, supersets, calculadora de discos, modo oscuro,
+importar desde Hevy, y cuentas + sincronización en la nube. No proponer backend ni login por iniciativa propia.

@@ -6,6 +6,7 @@ import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { createRoutineFromWorkout, deleteWorkout } from '../db/repo'
 import { formatDate, formatDuration, formatSet, formatVolume } from '../lib/format'
 import { exerciseBests, estimate1RM, workoutSetCount, workoutVolume } from '../lib/stats'
+import { useConfirm } from '../components/confirm'
 import { ActionList, Card, Header, Sheet, Spinner } from '../components/ui'
 
 const TYPE_SHORT = { warmup: 'C', dropset: 'D', failure: 'F', normal: '' } as const
@@ -17,6 +18,7 @@ export default function WorkoutDetail() {
   const all = useFinishedWorkouts()
   const exMap = useExerciseMap()
   const [menu, setMenu] = useState(false)
+  const [ask, dialog] = useConfirm()
 
   if (workout === undefined || !all || !exMap) return <Spinner />
   if (!workout) {
@@ -30,6 +32,7 @@ export default function WorkoutDetail() {
 
   return (
     <>
+      {dialog}
       <Header
         title={workout.name}
         left={
@@ -110,7 +113,7 @@ export default function WorkoutDetail() {
               label: 'Borrar entreno',
               danger: true,
               onClick: async () => {
-                if (!confirm('¿Borrar este entreno del historial?')) return
+                if (!(await ask({ title: '¿Borrar este entreno?', message: 'Se quitará del historial.', confirmLabel: 'Borrar', danger: true }))) return
                 await deleteWorkout(workout.id)
                 navigate('/history', { replace: true })
               },

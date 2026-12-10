@@ -5,6 +5,7 @@ import { needsBackupReminder } from '../lib/backup'
 import { deleteRoutine, saveRoutine, startEmptyWorkout, startWorkoutFromRoutine } from '../db/repo'
 import type { Routine } from '../db/types'
 import { uid } from '../lib/id'
+import { useConfirm } from '../components/confirm'
 import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 
 export default function WorkoutHome() {
@@ -17,6 +18,7 @@ export default function WorkoutHome() {
   const navigate = useNavigate()
   const [menu, setMenu] = useState<Routine | null>(null)
   const [blocked, setBlocked] = useState(false)
+  const [ask, dialog] = useConfirm()
 
   async function start(routineId?: string) {
     if (active) {
@@ -30,6 +32,7 @@ export default function WorkoutHome() {
 
   return (
     <>
+      {dialog}
       <Header title="Entrenar" />
       <div className="space-y-6 p-4">
         {remindBackup && (
@@ -102,7 +105,13 @@ export default function WorkoutHome() {
                 label: 'Borrar rutina',
                 danger: true,
                 onClick: async () => {
-                  if (confirm(`¿Borrar "${menu.name}"? El historial de entrenos se conserva.`)) {
+                  const ok = await ask({
+                    title: `¿Borrar "${menu.name}"?`,
+                    message: 'El historial de entrenos se conserva.',
+                    confirmLabel: 'Borrar',
+                    danger: true,
+                  })
+                  if (ok) {
                     await deleteRoutine(menu.id)
                     setMenu(null)
                   }

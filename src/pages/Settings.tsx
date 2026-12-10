@@ -5,12 +5,14 @@ import { formatClock } from '../lib/format'
 import { GOALS } from '../coach/goals'
 import { backupLabel } from '../lib/backup'
 import type { Goal } from '../db/types'
+import { useConfirm } from '../components/confirm'
 import { Button, Card, Header, Spinner } from '../components/ui'
 
 export default function Settings() {
   const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [ask, dialog] = useConfirm()
 
   if (!settings) return <Spinner />
 
@@ -28,17 +30,28 @@ export default function Settings() {
   }
 
   async function doImport(file: File) {
-    if (!confirm('Importar REEMPLAZA todos los datos actuales por los del archivo. ¿Continuar?')) return
+    setMsg(null)
     try {
-      await importAll(JSON.parse(await file.text()))
+      // se lee antes de preguntar: en iOS el archivo puede dejar de ser legible si el selector se reinicia
+      const data = JSON.parse(await file.text()) as { workouts?: unknown[]; routines?: unknown[] }
+      const n = Array.isArray(data.workouts) ? data.workouts.length : 0
+      const ok = await ask({
+        title: '¿Importar esta copia?',
+        message: `Reemplaza TODOS los datos actuales por los del archivo (${n} entrenos). No se puede deshacer.`,
+        confirmLabel: 'Importar',
+        danger: true,
+      })
+      if (!ok) return
+      await importAll(data)
       setMsg('Datos importados correctamente.')
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Error al importar')
+      setMsg(e instanceof SyntaxError ? 'El archivo no es un JSON válido' : e instanceof Error ? e.message : 'Error al importar')
     }
   }
 
   return (
     <>
+      {dialog}
       <Header title="Ajustes" />
       <div className="space-y-4 p-4">
         <Card className="p-4">
@@ -113,9 +126,9 @@ export default function Settings() {
             accept="application/json,.json"
             className="hidden"
             onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) void doImport(f)
-              e.target.value = ''
+              const input = e.target
+              const f = input.files?.[0]
+              if (f) void doImport(f).finally(() => (input.value = '')) // permite elegir el mismo archivo otra vez
             }}
           />
           {msg && <p className="text-sm text-accent">{msg}</p>}

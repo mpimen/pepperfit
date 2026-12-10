@@ -21,6 +21,7 @@ import { workoutSetCount } from '../lib/stats'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { RestTimer } from '../components/RestTimer'
 import { SET_GRID, SetRow } from '../components/SetRow'
+import { useConfirm } from '../components/confirm'
 import { CoachPill } from '../components/CoachPill'
 import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 
@@ -50,6 +51,7 @@ export default function ActiveWorkout() {
   const [picker, setPicker] = useState<{ replace?: number } | null>(null)
   const [rest, setRestState] = useState<RestState | null>(loadRest)
   const [routineName, setRoutineName] = useState('')
+  const [ask, dialog] = useConfirm()
   const now = useNow()
   /** true tras un cambio del usuario; false al cargar y al terminar/descartar */
   const dirty = useRef(false)
@@ -126,6 +128,7 @@ export default function ActiveWorkout() {
 
   return (
     <div className={rest ? 'pb-28' : 'pb-8'}>
+      {dialog}
       <Header
         title={
           <input
@@ -221,7 +224,7 @@ export default function ActiveWorkout() {
             variant="danger"
             className="w-full"
             onClick={async () => {
-              if (!confirm('¿Descartar este entreno? Se perderá lo apuntado.')) return
+              if (!(await ask({ title: '¿Descartar este entreno?', message: 'Se perderá lo apuntado.', confirmLabel: 'Descartar', danger: true }))) return
               closed.current = true
               setRest(null)
               await discardWorkout(w.id)

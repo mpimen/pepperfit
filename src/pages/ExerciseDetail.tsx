@@ -5,6 +5,7 @@ import { deleteExercise } from '../db/repo'
 import { formatKg, formatSet, formatShortDate } from '../lib/format'
 import { estimate1RM, exerciseBests } from '../lib/stats'
 import { ExerciseForm } from '../components/ExerciseForm'
+import { useConfirm } from '../components/confirm'
 import { Button, Card, Empty, Header, Spinner } from '../components/ui'
 
 type Metric = 'weight' | 'rm'
@@ -49,6 +50,7 @@ export default function ExerciseDetail() {
   const workouts = useFinishedWorkouts()
   const [metric, setMetric] = useState<Metric>('weight')
   const [editing, setEditing] = useState(false)
+  const [ask, dialog] = useConfirm()
 
   const sessions = useMemo(() => {
     if (!workouts) return []
@@ -76,6 +78,7 @@ export default function ExerciseDetail() {
 
   return (
     <>
+      {dialog}
       <Header
         title={ex.name}
         left={
@@ -150,10 +153,10 @@ export default function ExerciseDetail() {
             variant="danger"
             className="w-full"
             onClick={async () => {
-              if (!confirm(`¿Borrar "${ex.name}"?`)) return
+              if (!(await ask({ title: `¿Borrar "${ex.name}"?`, confirmLabel: 'Borrar', danger: true }))) return
               const ok = await deleteExercise(ex.id)
               if (ok) navigate('/exercises', { replace: true })
-              else alert('No se puede borrar: se usa en alguna rutina o entreno.')
+              else await ask({ title: 'No se puede borrar', message: 'Se usa en alguna rutina o entreno.', info: true })
             }}
           >
             Borrar ejercicio
