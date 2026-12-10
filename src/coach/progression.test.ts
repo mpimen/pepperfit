@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { computeProgression, sessionsWithoutImprovement, type Session } from './progression'
 
-const s = (startedAt: number, sets: [number, number][]): Session => ({
+const s = (startedAt: number, sets: [number, number, number?][]): Session => ({
   startedAt,
-  sets: sets.map(([weightKg, reps]) => ({ weightKg, reps })),
+  sets: sets.map(([weightKg, reps, rir]) => ({ weightKg, reps, rir: rir ?? null })),
 })
 
 describe('doble progresión', () => {
@@ -13,15 +13,32 @@ describe('doble progresión', () => {
     expect(r.targets).toEqual([])
   })
 
-  it('todas las series al tope del rango → sube peso y vuelve al mínimo', () => {
-    const r = computeProgression({ sessions: [s(1, [[60, 12], [60, 12], [60, 12]])], repRange: [8, 12], incrementKg: 2.5 })
+  it('todas las series al tope → sube peso y las reps se estiman con el 1RM, no vuelven al mínimo', () => {
+    const r = computeProgression({ sessions: [s(1, [[80, 10], [80, 10], [80, 10]])], repRange: [6, 10], incrementKg: 2.5 })
     expect(r.kind).toBe('increase')
+    // 1RM ≈ 106,7 → a 82,5 kg salen ≈ 9 reps (antes se proponían 6)
     expect(r.targets).toEqual([
-      { weightKg: 62.5, reps: 8 },
-      { weightKg: 62.5, reps: 8 },
-      { weightKg: 62.5, reps: 8 },
+      { weightKg: 82.5, reps: 9 },
+      { weightKg: 82.5, reps: 9 },
+      { weightKg: 82.5, reps: 9 },
     ])
-    expect(r.message).toContain('62,5')
+    expect(r.message).toContain('82,5')
+  })
+
+  it('un salto grande (mancuerna pequeña) suma reps por encima del rango antes de subir', () => {
+    const r = computeProgression({ sessions: [s(1, [[10, 12], [10, 12]])], repRange: [8, 12], incrementKg: 2 })
+    expect(r.kind).toBe('reps')
+    expect(r.targets[0]).toEqual({ weightKg: 10, reps: 13 })
+    expect(r.message).toContain('salto del 20 %')
+    // con 2 reps por encima del tope, sube igualmente
+    const up = computeProgression({ sessions: [s(2, [[10, 14], [10, 14]])], repRange: [8, 12], incrementKg: 2 })
+    expect(up.kind).toBe('increase')
+    expect(up.targets[0].weightKg).toBe(12)
+  })
+
+  it('una serie al fallo (RIR 0) repite las reps en vez de pedir +1', () => {
+    const r = computeProgression({ sessions: [s(1, [[60, 9, 0], [60, 9, 2]])], repRange: [8, 12], incrementKg: 2.5 })
+    expect(r.targets.map((x) => x.reps)).toEqual([9, 10])
   })
 
   it('no llega al tope → +1 rep por serie, sin pasar del máximo', () => {
@@ -42,11 +59,29 @@ describe('doble progresión', () => {
     expect(computeProgression({ sessions, repRange: [8, 12], incrementKg: 2.5 }).kind).toBe('stalled')
   })
 
-  it('4+ sesiones sin mejorar → descarga al ~90 %', () => {
+  it('estancado nunca baja el peso; con 4+ sesiones sugiere variar o bajar volumen', () => {
     const sessions = [s(5, [[100, 6]]), s(4, [[100, 6]]), s(3, [[100, 6]]), s(2, [[100, 6]]), s(1, [[100, 7]])]
     const r = computeProgression({ sessions, repRange: [6, 10], incrementKg: 5 })
-    expect(r.kind).toBe('deload')
-    expect(r.targets[0].weightKg).toBe(90)
+    expect(r.kind).toBe('stalled')
+    expect(r.targets.every((x) => x.weightKg === 100)).toBe(true)
+    expect(r.message).toContain('variante')
+  })
+
+  it('con RIR 3+ en todas las series sube peso aunque no se llegue al tope', () => {
+    const r = computeProgression({ sessions: [s(1, [[60, 9, 3], [60, 9, 3], [60, 8, 3]])], repRange: [8, 12], incrementKg: 2.5 })
+    expect(r.kind).toBe('increase')
+    expect(r.message).toContain('fáciles')
+    expect(r.targets[0].weightKg).toBe(62.5)
+  })
+
+  it('sin RIR, o con RIR bajo en alguna serie, sigue sumando reps', () => {
+    expect(computeProgression({ sessions: [s(1, [[60, 9], [60, 9]])], repRange: [8, 12], incrementKg: 2.5 }).kind).toBe('reps')
+    expect(computeProgression({ sessions: [s(1, [[60, 9, 3], [60, 9, 1]])], repRange: [8, 12], incrementKg: 2.5 }).kind).toBe('reps')
+  })
+
+  it('el RIR cuenta como reps extra al medir si hubo mejora', () => {
+    const sessions = [s(2, [[60, 8, 2]]), s(1, [[60, 8, 0]])]
+    expect(sessionsWithoutImprovement(sessions)).toBe(0)
   })
 
   it('si mejora, no está estancado', () => {

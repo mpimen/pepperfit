@@ -7,8 +7,8 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 ## Qué hace
 - **Entrenar:** rutinas; al empezar una, cada serie lleva kg/reps sugeridos (objetivo de sobrecarga progresiva o, si no hay, lo de la última sesión). ✓ acepta lo sugerido.
 - **Temporizador de descanso** al marcar una serie; historial con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
-- **Entrenador** (`/coach`): nota por rutina y por semana, series semanales por músculo, y progresión (doble progresión) por ejercicio.
-- **Ajustes:** objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, exportar/importar copia JSON, recordatorio de copia.
+- **Entrenador** (`/coach`): pestaña *Progreso* (doble progresión por ejercicio) y pestaña *Plan* (series semanales por músculo y criterios de cada rutina y de la semana). Sin nota 0–100: se muestra "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
+- **Ajustes:** objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar/importar copia JSON, recordatorio de copia.
 
 ## Stack
 React 19 + TypeScript + Vite, Tailwind v4, Dexie (IndexedDB), react-router (`HashRouter`), vite-plugin-pwa, vitest + fake-indexeddb, oxlint.
@@ -26,7 +26,8 @@ npm run lint      # oxlint (avisos de estilo conocidos, sin errores)
 
 ## Estructura (`src/`)
 - `db/` — `types.ts` (modelo y `DEFAULT_SETTINGS`), `schema.ts` (Dexie + `ensureSeedExercises`), `repo.ts` (**todo el acceso a datos**: rutinas, entrenos, ajustes, export/import), `seed-exercises.ts` (catálogo), `hooks.ts` (live queries).
-- `coach/` — lógica pura y testeada: `progression.ts`, `rating.ts`, `muscles.ts` (músculos por ejercicio, incrementos de peso), `goals.ts`.
+- `coach/` — lógica pura y testeada: `progression.ts`, `rating.ts` (criterios con nivel `good/warn/bad` que cuentan e `info` que no), `muscles.ts` (músculos por ejercicio, incrementos de peso), `goals.ts`.
+- `docs/coach-evidence.md` — fuentes y confianza de cada regla del entrenador. **Toda regla nueva con respaldo debe añadirse ahí; si no tiene evidencia, va como `info` y no puntúa.**
 - `lib/` — utilidades puras: `suggestions.ts` (valores de la sesión anterior), `stats.ts`, `rest.ts` (estado del descanso), `alert.ts` (audio), `backup.ts`, `format.ts`, `id.ts`.
 - `pages/` y `components/` — pantallas y piezas de UI. `components/confirm.tsx` = diálogos de confirmación.
 - Tests junto al código (`*.test.ts`). Los de `db/` usan fake-indexeddb (`vite.config.ts` → `test.setupFiles`).
@@ -39,13 +40,15 @@ npm run lint      # oxlint (avisos de estilo conocidos, sin errores)
 - **Service worker:** `registerType: 'autoUpdate'` y `main.tsx` comprueba actualizaciones al volver a la app y cada hora (una PWA de iOS se reanuda sin recargar).
 - **Catálogo:** los ids de `seed-exercises.ts` son estables y no se reutilizan. `ensureSeedExercises` es idempotente (añade lo que falte, no pisa ediciones) y se llama al abrir la base y tras importar.
 - **Esquema Dexie:** solo hay `version(1)`; los campos nuevos de `Settings` se añaden en `DEFAULT_SETTINGS` (se guardan como filas clave/valor, sin migración). Si cambian los índices, hay que subir la versión.
+- **Marcadores de herramientas:** `src/guard.test.ts` falla si algún `.md`/`.ts`/`.tsx` contiene un texto de marcador de compresión de contexto (ocurrió una vez en `CLAUDE.md`). Tras escribir archivos con Write/Edit, comprobar con `npm test`.
 - Los guardados del entreno en curso son inmediatos (efecto en `ActiveWorkout.tsx`); no reintroducir un debounce, perdería datos al cerrar la app.
 
 ## Despliegue
 Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → GitHub Pages). Un deploy con tests rotos no se publica.
 
 ## Git
-- Identidad configurada solo en este repo. No se versionan `.agents/` ni `skills-lock.json` (los crea la instalación de skills).
+- Identidad configurada solo en este repo. `.agents/skills/frontend-design` (skill de Anthropic) y `skills-lock.json` sí se versionan: usar esa skill al tocar la interfaz.
+- Plugins del usuario: `typescript-lsp` (necesita `typescript-language-server` en `~/.local/bin`). `engineering-skills` se desinstaló por no usarse.
 - Hacer commit/push solo cuando Marc lo pida.
 
 ## Fuera de alcance / próximas fases

@@ -2,27 +2,43 @@ import type { Exercise, Goal, Routine, WeekPlanItem } from '../db/types'
 import { GOALS } from './goals'
 import { MAJOR_MUSCLES, TRACKED_MUSCLES, exerciseProfile, type TrackedMuscle } from './muscles'
 
-export type FindingLevel = 'good' | 'warn' | 'bad'
+/** good = criterio cumplido, warn/bad = mejorable (bad = falta algo importante), info = orientativo, no cuenta. */
+export type FindingLevel = 'good' | 'warn' | 'bad' | 'info'
 
 export interface Finding {
   level: FindingLevel
   title: string
   detail?: string
+  /** en qué se basa la regla (fuente o "criterio habitual"); se muestra al expandir */
+  why?: string
+}
+
+/** Resultado de evaluar una rutina o la semana: criterios cumplidos sobre los que cuentan. */
+export interface Verdict {
+  met: number
+  total: number
+}
+
+export function verdict(findings: Finding[]): Verdict {
+  const counted = findings.filter((f) => f.level !== 'info')
+  return { met: counted.filter((f) => f.level === 'good').length, total: counted.length }
+}
+
+export function verdictTone({ met, total }: Verdict): 'good' | 'warn' | 'bad' {
+  if (total === 0) return 'warn'
+  const r = met / total
+  return r >= 0.85 ? 'good' : r >= 0.6 ? 'warn' : 'bad'
 }
 
 export type MuscleSets = Record<TrackedMuscle, number>
 
-const PENALTY: Record<FindingLevel, number> = { good: 0, warn: 7, bad: 15 }
 /** segundos que dura una serie, aparte del descanso */
 const SET_SECONDS = 40
+/** Descanso mínimo recomendado entre series (s). */
+export const MIN_REST_SECONDS = 60
 
 function emptyMuscles(): MuscleSets {
   return Object.fromEntries(TRACKED_MUSCLES.map((m) => [m, 0])) as MuscleSets
-}
-
-function score(findings: Finding[]) {
-  const s = findings.reduce((acc, f) => acc - PENALTY[f.level], 100)
-  return Math.max(0, Math.min(100, Math.round(s)))
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -43,7 +59,7 @@ export function routineMinutes(routine: Routine): number {
 }
 
 export interface RoutineRating {
-  score: number
+  verdict: Verdict
   findings: Finding[]
   muscles: MuscleSets
   minutes: number
@@ -59,35 +75,23 @@ export function rateRoutine(routine: Routine, exMap: Map<string, Exercise>, goal
   const name = (id: string) => exMap.get(id)?.name ?? 'Ejercicio'
 
   if (routine.exercises.length === 0) {
-    return { score: 0, findings: [{ level: 'bad', title: 'La rutina está vacía', detail: 'Añade ejercicios para evaluarla.' }], muscles, minutes, totalSets }
+    const findings: Finding[] = [{ level: 'bad', title: 'La rutina está vacía', detail: 'Añade ejercicios para evaluarla.' }]
+    return { verdict: verdict(findings), findings, muscles, minutes, totalSets }
   }
 
-  // Duración
-  if (minutes > 95) f.push({ level: 'bad', title: `Muy larga (~${minutes} min)`, detail: 'Más allá de 75–90 min la calidad de las series cae. Reparte ejercicios en otro día.' })
-  else if (minutes > 80) f.push({ level: 'warn', title: `Algo larga (~${minutes} min)`, detail: 'Quita alguna serie de aislamiento o acorta descansos en accesorios.' })
-  else if (minutes < 25) f.push({ level: 'warn', title: `Muy corta (~${minutes} min)`, detail: 'Hay margen para añadir trabajo si quieres progresar más rápido.' })
+  // Duración (criterio habitual, sin estudio detrás)
+  if (minutes > 95) f.push({ level: 'warn', title: `Muy larga (~${minutes} min)`, detail: 'Más de 90 min suele ser difícil de sostener. Si te cuesta terminarla, reparte ejercicios en otro día.', why: 'Criterio habitual de programación; sin evidencia directa.' })
+  else if (minutes < 20) f.push({ level: 'warn', title: `Muy corta (~${minutes} min)`, detail: 'Hay margen para añadir trabajo si quieres progresar más rápido.', why: 'Criterio habitual de programación; sin evidencia directa.' })
   else f.push({ level: 'good', title: `Duración razonable (~${minutes} min)` })
 
-  // Volumen por músculo en la sesión
-  const junk = TRACKED_MUSCLES.filter((m) => muscles[m] > 10)
-  if (junk.length)
-    f.push({
-      level: 'warn',
-      title: `Demasiadas series en una sesión: ${list(junk)}`,
-      detail: 'Más de ~10 series de un músculo en un día aportan poco ("volumen basura"). Pasa parte a otro día.',
-    })
-
-  // Series por ejercicio
-  const tooMany = routine.exercises.filter((e) => e.sets > 6)
-  if (tooMany.length) f.push({ level: 'warn', title: `Demasiadas series en ${list(tooMany.map((e) => name(e.exerciseId)))}`, detail: 'Con 3–5 series de trabajo por ejercicio suele bastar.' })
-
-  // Rangos de reps
+  // Rangos de reps: sin rango las sugerencias usan el del objetivo
   const noRange = routine.exercises.filter((e) => e.repsMin == null && e.repsMax == null)
   if (noRange.length)
     f.push({
       level: 'warn',
       title: `${noRange.length} ${noRange.length === 1 ? 'ejercicio' : 'ejercicios'} sin rango de reps`,
       detail: `Sin rango, el entrenador usa ${cfg.reps[0]}–${cfg.reps[1]} (${cfg.label}). Defínelo en la rutina para que las sugerencias de peso sean más precisas.`,
+      why: 'La doble progresión necesita un rango objetivo para decidir cuándo subir peso.',
     })
   const [okMin, okMax] = cfg.repsOk
   const offRange = routine.exercises.filter((e) => (e.repsMax != null && e.repsMax > okMax) || (e.repsMin != null && e.repsMin < okMin))
@@ -96,20 +100,32 @@ export function rateRoutine(routine: Routine, exMap: Map<string, Exercise>, goal
       level: 'warn',
       title: `Rangos poco acordes a ${cfg.label.toLowerCase()}`,
       detail: `${list(offRange.map((e) => name(e.exerciseId)))}: para tu objetivo, mejor entre ${okMin} y ${okMax} reps.`,
+      why: 'Revisión de Schoenfeld 2021: ≈6–20 reps sirven para hipertrofia si las series acaban cerca del fallo.',
     })
   if (!noRange.length && !offRange.length) f.push({ level: 'good', title: 'Rangos de reps definidos y acordes al objetivo' })
 
-  // Descansos
-  const shortCompound = routine.exercises.filter((e) => exerciseProfile(exMap.get(e.exerciseId), e.exerciseId).compound && e.restSeconds > 0 && e.restSeconds < cfg.restCompound * 0.66)
-  if (shortCompound.length)
+  // Descansos: lo que respalda la literatura es no descansar menos de ~1 min
+  const veryShort = routine.exercises.filter((e) => e.restSeconds > 0 && e.restSeconds < MIN_REST_SECONDS)
+  if (veryShort.length)
     f.push({
       level: 'warn',
-      title: 'Descanso corto en compuestos',
-      detail: `${list(shortCompound.map((e) => name(e.exerciseId)))}: descansa al menos ${Math.round((cfg.restCompound * 0.66) / 15) * 15} s para rendir en cada serie.`,
+      title: 'Descansos muy cortos',
+      detail: `${list(veryShort.map((e) => name(e.exerciseId)))}: descansa al menos ${MIN_REST_SECONDS} s entre series.`,
+      why: 'Schoenfeld 2016 y Singer 2024: descansar menos de ~60 s probablemente rinde peor; más de 60 s da un beneficio pequeño.',
     })
-  else f.push({ level: 'good', title: 'Descansos adecuados' })
+  else f.push({ level: 'good', title: `Descansos de al menos ${MIN_REST_SECONDS} s` })
 
-  // Orden: compuestos antes que aislamientos del mismo músculo
+  // Orientativos (sin evidencia clara): no cuentan en el resultado
+  const junk = TRACKED_MUSCLES.filter((m) => muscles[m] > 10)
+  if (junk.length)
+    f.push({
+      level: 'info',
+      title: `Muchas series en una sesión: ${list(junk)}`,
+      detail: 'Más de ~10 series de un músculo en un día puede aportar menos por serie. Si te cuesta recuperarte, reparte parte en otro día.',
+      why: 'No he encontrado un tope de series por sesión demostrado.',
+    })
+  const tooMany = routine.exercises.filter((e) => e.sets > 6)
+  if (tooMany.length) f.push({ level: 'info', title: `Muchas series en ${list(tooMany.map((e) => name(e.exerciseId)))}`, detail: 'Con 3–5 series de trabajo por ejercicio suele bastar.', why: 'Criterio habitual; sin evidencia directa.' })
   const badOrder: string[] = []
   routine.exercises.forEach((e, i) => {
     const p = exerciseProfile(exMap.get(e.exerciseId), e.exerciseId)
@@ -122,10 +138,9 @@ export function rateRoutine(routine: Routine, exMap: Map<string, Exercise>, goal
     })
     if (laterCompound) badOrder.push(`${name(e.exerciseId)} antes de ${name(laterCompound.exerciseId)}`)
   })
-  if (badOrder.length) f.push({ level: 'warn', title: 'Orden mejorable', detail: `${badOrder.join('; ')}. Haz primero los compuestos, cuando estás más fresco.` })
-  else f.push({ level: 'good', title: 'Buen orden: compuestos primero' })
+  if (badOrder.length) f.push({ level: 'info', title: 'Orden: aislamiento antes que compuesto', detail: `${badOrder.join('; ')}. Lo habitual es empezar por lo que más carga.`, why: 'Criterio habitual; sin evidencia directa.' })
 
-  return { score: score(f), findings: f, muscles, minutes, totalSets }
+  return { verdict: verdict(f), findings: f, muscles, minutes, totalSets }
 }
 
 export interface WeekMuscle {
@@ -137,7 +152,7 @@ export interface WeekMuscle {
 }
 
 export interface WeekRating {
-  score: number
+  verdict: Verdict
   findings: Finding[]
   muscles: WeekMuscle[]
   range: [number, number]
@@ -147,8 +162,10 @@ export interface WeekRating {
 /** Plan efectivo: el guardado (sin rutinas borradas) o, si está vacío, todas las rutinas × 1. */
 export function effectivePlan(plan: WeekPlanItem[], routines: Routine[]): WeekPlanItem[] {
   const ids = new Set(routines.map((r) => r.id))
-  const valid = plan.filter((p) => ids.has(p.routineId) && p.timesPerWeek > 0)
-  return valid.length ? valid : routines.map((r) => ({ routineId: r.id, timesPerWeek: 1 }))
+  const known = plan.filter((p) => ids.has(p.routineId))
+  // sin plan guardado (o solo con rutinas borradas): todas una vez. Un plan guardado se respeta, aunque tenga 0.
+  if (known.length === 0) return routines.map((r) => ({ routineId: r.id, timesPerWeek: 1 }))
+  return known.filter((p) => p.timesPerWeek > 0)
 }
 
 export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<string, Exercise>, goal: Goal): WeekRating {
@@ -178,41 +195,48 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
 
   const f: Finding[] = []
   if (sessions === 0) {
-    return { score: 0, findings: [{ level: 'bad', title: 'No hay rutinas en tu semana', detail: 'Crea rutinas y añádelas al plan semanal.' }], muscles, range: [lo, hi], sessions }
+    // sin plan no hay nada que juzgar: no se inventa una nota
+    return { verdict: { met: 0, total: 0 }, findings: [{ level: 'info', title: 'Aún no hay rutinas en tu semana', detail: 'Crea rutinas y marca cuántas veces haces cada una para ver el reparto por músculo.' }], muscles, range: [lo, hi], sessions }
   }
 
+  // Un criterio por músculo principal: series semanales dentro del rango del objetivo
   const major = muscles.filter((m) => MAJOR_MUSCLES.includes(m.muscle))
-  const missing = major.filter((m) => m.sets < lo / 2)
-  const low = major.filter((m) => m.sets >= lo / 2 && m.sets < lo)
-  const high = major.filter((m) => m.status === 'high')
-  for (const m of missing)
-    f.push({ level: 'bad', title: `${m.muscle}: ${m.sets === 0 ? 'sin trabajo' : `solo ${formatSets(m.sets)} series`}`, detail: `Apunta a ${lo}–${hi} series semanales. ${ADVICE[m.muscle] ?? ''}`.trim() })
-  if (low.length)
-    f.push({
-      level: 'warn',
-      title: `Poco volumen: ${list(low.map((m) => m.muscle))}`,
-      detail: `Están por debajo de ${lo} series/semana. Añade 2–4 series a la semana a cada uno.`,
-    })
-  if (high.length) f.push({ level: 'warn', title: `Mucho volumen: ${list(high.map((m) => m.muscle))}`, detail: `Por encima de ~${Math.round(hi * 1.25)} series/semana cuesta recuperarse. Puedes recortar sin perder progreso.` })
-  if (!missing.length && !low.length && !high.length) f.push({ level: 'good', title: `Volumen semanal en rango (${lo}–${hi} series por músculo)` })
+  const volumeWhy = 'Schoenfeld 2017 y Pelland 2024: más series semanales por músculo → más hipertrofia, con rendimientos decrecientes.'
+  for (const m of major) {
+    if (m.sets >= lo) {
+      f.push({ level: 'good', title: `${m.muscle}: ${formatSets(m.sets)} series/sem (en rango)` })
+    } else if (m.sets < lo / 2) {
+      f.push({ level: 'bad', title: `${m.muscle}: ${m.sets === 0 ? 'sin trabajo' : `solo ${formatSets(m.sets)} series`}`, detail: `Apunta a ${lo}–${hi} series semanales. ${ADVICE[m.muscle] ?? ''}`.trim(), why: volumeWhy })
+    } else {
+      f.push({ level: 'warn', title: `${m.muscle}: ${formatSets(m.sets)} series/sem (bajo)`, detail: `Por debajo de ${lo}. Añade ${Math.ceil(lo - m.sets)}–${Math.ceil(lo - m.sets) + 2} series a la semana.`, why: volumeWhy })
+    }
+  }
 
+  // Orientativos (sin evidencia clara de un valor concreto): no cuentan en el resultado
+  const high = major.filter((m) => m.status === 'high')
+  if (high.length)
+    f.push({
+      level: 'info',
+      title: `Volumen alto: ${list(high.map((m) => m.muscle))}`,
+      detail: `Más de ~${Math.round(hi * 1.25)} series/semana. Si te recuperas y progresas, no hay que recortar; si te estancas, es el primer sitio donde mirar.`,
+      why: 'Los estudios no han encontrado un tope claro; el beneficio por serie baja.',
+    })
   const once = major.filter((m) => m.sets >= lo / 2 && m.frequency === 1)
   if (once.length)
     f.push({
-      level: 'warn',
+      level: 'info',
       title: `Solo 1 vez por semana: ${list(once.map((m) => m.muscle))}`,
-      detail: 'Repartir el mismo volumen en 2 sesiones suele dar mejores resultados.',
+      detail: 'Si el volumen semanal es el mismo, la frecuencia importa poco; repartirlo ayuda sobre todo a hacer cada sesión menos pesada.',
+      why: 'Pelland 2024 estudia la frecuencia, pero con el volumen igualado el efecto es pequeño; no lo cuento como criterio.',
     })
-  else if (sessions >= 2) f.push({ level: 'good', title: 'Buena frecuencia (cada músculo 2+ veces)' })
-
   const push = total.Pecho
   const pull = total.Espalda
-  if (push > 0 && pull < push * 0.7) f.push({ level: 'warn', title: 'Más empuje que tirón', detail: `Pecho ${formatSets(push)} vs espalda ${formatSets(pull)} series. Equilíbralo con remos o jalones; protege los hombros.` })
+  if (push > 0 && pull < push * 0.7) f.push({ level: 'info', title: 'Más empuje que tirón', detail: `Pecho ${formatSets(push)} vs espalda ${formatSets(pull)} series.`, why: 'Criterio habitual; sin evidencia directa.' })
   const quads = total.Cuádriceps
   const hams = total.Isquiotibiales
-  if (quads > 0 && hams < quads * 0.5) f.push({ level: 'warn', title: 'Isquios descompensados', detail: `Cuádriceps ${formatSets(quads)} vs isquios ${formatSets(hams)} series. Añade peso muerto rumano o curl femoral.` })
+  if (quads > 0 && hams < quads * 0.5) f.push({ level: 'info', title: 'Isquios por debajo de cuádriceps', detail: `Cuádriceps ${formatSets(quads)} vs isquios ${formatSets(hams)} series.`, why: 'Criterio habitual; sin evidencia directa.' })
 
-  return { score: score(f), findings: f, muscles, range: [lo, hi], sessions }
+  return { verdict: verdict(f), findings: f, muscles, range: [lo, hi], sessions }
 }
 
 export function formatSets(n: number) {
@@ -228,11 +252,4 @@ const ADVICE: Partial<Record<TrackedMuscle, string>> = {
   Cuádriceps: 'Añade sentadilla, prensa o extensiones.',
   Isquiotibiales: 'Añade peso muerto rumano o curl femoral.',
   Glúteos: 'Añade hip thrust o sentadilla búlgara.',
-}
-
-export function scoreLabel(score: number): { label: string; tone: 'good' | 'warn' | 'bad' } {
-  if (score >= 85) return { label: 'Excelente', tone: 'good' }
-  if (score >= 70) return { label: 'Buena', tone: 'good' }
-  if (score >= 50) return { label: 'Mejorable', tone: 'warn' }
-  return { label: 'Floja', tone: 'bad' }
 }

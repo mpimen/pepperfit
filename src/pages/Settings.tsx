@@ -104,6 +104,18 @@ export default function Settings() {
               onChange={(e) => setSetting('progressionHints', e.target.checked)}
             />
           </label>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              Anotar esfuerzo (reps en reserva)
+              <span className="block text-xs text-faint">Opcional por serie. Con él, el entrenador sabe si una serie fue fácil o al límite</span>
+            </span>
+            <input
+              type="checkbox"
+              className="h-6 w-6 shrink-0 accent-[var(--color-accent)]"
+              checked={settings.trackRir}
+              onChange={(e) => setSetting('trackRir', e.target.checked)}
+            />
+          </label>
         </Card>
 
         <Card className="space-y-3 p-4">

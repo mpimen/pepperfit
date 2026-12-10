@@ -4,7 +4,7 @@ import { GOALS, repRange } from '../coach/goals'
 import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
 import { computeProgression, exerciseSessions, KIND_LABEL, sessionScore, type ProgressionResult } from '../coach/progression'
 import { effectivePlan, rateRoutine, rateWeek, type WeekMuscle } from '../coach/rating'
-import { FindingList, MuscleBars, ScoreChip, ScoreRing } from '../components/coach'
+import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
 import { Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 import { useExerciseMap, useFinishedWorkouts, useRoutines, useSettings } from '../db/hooks'
@@ -12,14 +12,14 @@ import { incrementFor, setSetting } from '../db/repo'
 import type { Exercise, ProgressionKind, Routine, Settings, Workout } from '../db/types'
 import { formatKg } from '../lib/format'
 
-type Tab = 'semana' | 'rutinas' | 'progreso'
+type Tab = 'progreso' | 'plan'
 
 export default function Coach() {
   const routines = useRoutines()
   const exMap = useExerciseMap()
   const settings = useSettings()
   const finished = useFinishedWorkouts()
-  const [tab, setTab] = useState<Tab>('semana')
+  const [tab, setTab] = useState<Tab>('progreso')
 
   if (!routines || !exMap || !settings || !finished) return <Spinner />
   const ctx: Ctx = { routines, exMap, settings, finished }
@@ -28,12 +28,11 @@ export default function Coach() {
     <>
       <Header title="Entrenador" />
       <div className="sticky top-[calc(3.25rem+env(safe-area-inset-top))] z-10 bg-bg/90 px-4 pb-2 pt-3 backdrop-blur-md">
-        <div className="grid grid-cols-3 rounded-xl bg-field p-1 text-sm font-semibold">
+        <div className="grid grid-cols-2 rounded-xl bg-field p-1 text-sm font-semibold">
           {(
             [
-              ['semana', 'Semana'],
-              ['rutinas', 'Rutinas'],
-              ['progreso', 'Progresión'],
+              ['progreso', 'Progreso'],
+              ['plan', 'Plan'],
             ] as const
           ).map(([k, label]) => (
             <button key={k} className={`rounded-lg py-1.5 transition ${tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted'}`} onClick={() => setTab(k)}>
@@ -50,12 +49,13 @@ export default function Coach() {
       </div>
       {routines.length === 0 ? (
         <Empty>Crea una rutina para que el entrenador pueda analizarla.</Empty>
-      ) : tab === 'semana' ? (
-        <WeekTab {...ctx} />
-      ) : tab === 'rutinas' ? (
-        <RoutinesTab {...ctx} />
-      ) : (
+      ) : tab === 'progreso' ? (
         <ProgressTab {...ctx} />
+      ) : (
+        <>
+          <WeekTab {...ctx} />
+          <RoutinesTab {...ctx} />
+        </>
       )}
     </>
   )
@@ -77,13 +77,14 @@ function WeekTab({ routines, exMap, settings }: Ctx) {
     void setSetting('weekPlan', next)
   }
   return (
-    <div className="space-y-4 px-4 pb-4 pt-1">
+    <div className="space-y-4 px-4 pt-1">
       <Card className="flex items-center gap-4 p-4">
-        <ScoreRing score={week.score} />
+        {week.verdict.total > 0 && <VerdictRing verdict={week.verdict} />}
         <div className="min-w-0">
           <h2 className="text-lg font-bold tracking-tight">Tu semana</h2>
           <p className="text-sm text-muted">
-            {week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'} · volumen, frecuencia y equilibrio de todo lo que entrenas
+            {week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'}
+            {week.verdict.total > 0 ? ` · ${week.verdict.met} de ${week.verdict.total} criterios cumplidos (series semanales por músculo)` : ' · marca abajo cuántas veces haces cada rutina'}
           </p>
         </div>
       </Card>
@@ -94,7 +95,7 @@ function WeekTab({ routines, exMap, settings }: Ctx) {
       </Card>
 
       <Card className="p-4">
-        <h3 className="mb-3 font-bold">Qué mejorar</h3>
+        <h3 className="mb-3 font-bold">Criterios</h3>
         <FindingList findings={week.findings} />
       </Card>
 
@@ -120,7 +121,8 @@ function RoutinesTab({ routines, exMap, settings }: Ctx) {
   const rated = routines.map((r) => ({ r, rating: rateRoutine(r, exMap, settings.goal) }))
   const detail = open ? rated.find((x) => x.r.id === open.id) : undefined
   return (
-    <div className="space-y-3 px-4 pb-4 pt-1">
+    <div className="space-y-3 px-4 pb-4 pt-4">
+      <h2 className="px-1 text-lg font-bold tracking-tight">Tus rutinas</h2>
       {rated.map(({ r, rating }) => {
         const top = rating.findings.find((f) => f.level === 'bad') ?? rating.findings.find((f) => f.level === 'warn')
         return (
@@ -128,7 +130,7 @@ function RoutinesTab({ routines, exMap, settings }: Ctx) {
             <Card className="p-4 active:bg-field">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="truncate text-[17px] font-bold tracking-tight">{r.name || 'Sin nombre'}</h3>
-                <ScoreChip score={rating.score} />
+                <VerdictChip verdict={rating.verdict} />
               </div>
               <p className="mt-1 text-sm text-muted">
                 {rating.totalSets} series · ~{rating.minutes} min
@@ -143,7 +145,7 @@ function RoutinesTab({ routines, exMap, settings }: Ctx) {
         {detail && (
           <div className="space-y-5 overflow-y-auto p-4">
             <div className="flex items-center gap-4">
-              <ScoreRing score={detail.rating.score} />
+              <VerdictRing verdict={detail.rating.verdict} />
               <p className="text-sm text-muted">
                 {detail.rating.totalSets} series · ~{detail.rating.minutes} min estimados (series + descansos).
               </p>
@@ -153,7 +155,7 @@ function RoutinesTab({ routines, exMap, settings }: Ctx) {
               <MuscleBars muscles={toBars(detail.rating.muscles)} unit="series" />
             </section>
             <section>
-              <h3 className="mb-3 font-bold">Análisis</h3>
+              <h3 className="mb-3 font-bold">Criterios</h3>
               <FindingList findings={detail.rating.findings} />
             </section>
             <Button className="w-full" variant="secondary" onClick={() => navigate(`/routines/${detail.r.id}`)}>
@@ -185,21 +187,20 @@ function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
       }
     }
     return out
-  }, [])
+  }, [routines, exMap, settings.goal, finished])
 
   const groups: { kinds: ProgressionKind[]; title: string; hint: string }[] = [
     { kinds: ['increase', 'bodyweight'], title: 'Listos para subir', hint: 'Has completado el rango: toca más carga.' },
     { kinds: ['reps'], title: 'Progresando', hint: 'Mismo peso, suma repeticiones.' },
-    { kinds: ['stalled'], title: 'Estancados', hint: 'Llevan 3 sesiones sin mejorar.' },
-    { kinds: ['deload'], title: 'Necesitan descarga', hint: 'Baja ~10 % y vuelve a subir.' },
+    { kinds: ['stalled'], title: 'Estancados', hint: 'Llevan 3 sesiones o más sin mejorar su mejor marca.' },
     { kinds: ['new'], title: 'Sin datos aún', hint: 'Entrena la rutina para tener referencia.' },
   ]
 
   return (
     <div className="space-y-4 px-4 pb-4 pt-1">
       <Card className="p-4 text-sm text-muted">
-        <b className="text-ink">Doble progresión:</b> mantén el peso y suma repeticiones hasta llegar al tope del rango en todas las series; entonces sube peso y vuelve al mínimo.
-        Durante el entreno verás el objetivo de cada serie en gris.
+        <b className="text-ink">Doble progresión:</b> mantén el peso y suma repeticiones hasta llegar al tope del rango en todas las series; entonces sube peso y las repeticiones bajan un poco.
+        Si anotas las reps en reserva y todas las series fueron fáciles (3+), te propone subir antes. Durante el entreno verás el objetivo de cada serie en gris.
         {!settings.progressionHints && (
           <span className="mt-2 block text-amber-700">
             Los objetivos en el entreno están desactivados.{' '}

@@ -1,5 +1,6 @@
-import type { Finding } from '../coach/rating'
-import { formatSets, scoreLabel } from '../coach/rating'
+import { useState } from 'react'
+import type { Finding, Verdict } from '../coach/rating'
+import { formatSets, verdictTone } from '../coach/rating'
 import type { WeekMuscle } from '../coach/rating'
 
 const TONE = {
@@ -8,61 +9,93 @@ const TONE = {
   bad: { ring: 'stroke-accent', text: 'text-red-700', bg: 'bg-red-50' },
 }
 
-/** Nota 0–100 en anillo, con etiqueta textual (nunca solo color). */
-export function ScoreRing({ score, size = 76 }: { score: number; size?: number }) {
-  const { label, tone } = scoreLabel(score)
+/** "N de M criterios cumplidos" en anillo: el número se explica en la lista de criterios de debajo. */
+export function VerdictRing({ verdict, size = 76 }: { verdict: Verdict; size?: number }) {
+  const tone = verdictTone(verdict)
   const r = 15.5
   const c = 2 * Math.PI * r
+  const frac = verdict.total ? verdict.met / verdict.total : 0
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="relative" style={{ width: size, height: size }}>
-        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden>
           <circle cx="18" cy="18" r={r} fill="none" className="stroke-field" strokeWidth="3" />
-          <circle
-            cx="18"
-            cy="18"
-            r={r}
-            fill="none"
-            className={TONE[tone].ring}
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={`${(score / 100) * c} ${c}`}
-          />
+          <circle cx="18" cy="18" r={r} fill="none" className={TONE[tone].ring} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${frac * c} ${c}`} />
         </svg>
-        <div className="absolute inset-0 flex items-center justify-center text-xl font-bold tabular-nums">{score}</div>
+        <div className="absolute inset-0 flex items-center justify-center text-xl font-bold tabular-nums">
+          {verdict.met}
+          <span className="text-sm font-semibold text-faint">/{verdict.total}</span>
+        </div>
       </div>
-      <span className={`text-xs font-semibold ${TONE[tone].text}`}>{label}</span>
+      <span className={`text-xs font-semibold ${TONE[tone].text}`}>criterios</span>
     </div>
   )
 }
 
-export function ScoreChip({ score }: { score: number }) {
-  const { tone } = scoreLabel(score)
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${TONE[tone].bg} ${TONE[tone].text}`}>{score}/100</span>
+export function VerdictChip({ verdict }: { verdict: Verdict }) {
+  if (verdict.total === 0) return null
+  const tone = verdictTone(verdict)
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${TONE[tone].bg} ${TONE[tone].text}`}>
+      {verdict.met}/{verdict.total}
+    </span>
+  )
 }
 
-const ICON: Record<Finding['level'], string> = { good: '✓', warn: '!', bad: '✕' }
+const ICON: Record<Finding['level'], string> = { good: '✓', warn: '!', bad: '✕', info: 'i' }
 const ICON_CLS: Record<Finding['level'], string> = {
   good: 'bg-done-soft text-emerald-700',
   warn: 'bg-amber-50 text-amber-700',
   bad: 'bg-red-50 text-red-700',
+  info: 'bg-field text-muted',
+}
+const ORDER: Record<Finding['level'], number> = { bad: 0, warn: 1, good: 2, info: 3 }
+
+function FindingItem({ f }: { f: Finding }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="flex gap-3">
+      <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ICON_CLS[f.level]}`} aria-hidden>
+        {ICON[f.level]}
+      </span>
+      <div className="min-w-0">
+        <div className="text-[15px] font-semibold leading-snug">{f.title}</div>
+        {f.detail && <div className="mt-0.5 text-sm text-muted">{f.detail}</div>}
+        {f.why && (
+          <>
+            <button className="mt-0.5 text-xs font-semibold text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? 'Ocultar' : '¿En qué se basa?'}
+            </button>
+            {open && <div className="mt-1 text-xs text-muted">{f.why}</div>}
+          </>
+        )}
+      </div>
+    </li>
+  )
 }
 
+/** Criterios (cuentan) primero y, aparte, las notas orientativas (no cuentan). */
 export function FindingList({ findings }: { findings: Finding[] }) {
-  const order = { bad: 0, warn: 1, good: 2 }
-  const sorted = [...findings].sort((a, b) => order[a.level] - order[b.level])
+  const counted = findings.filter((f) => f.level !== 'info').sort((a, b) => ORDER[a.level] - ORDER[b.level])
+  const info = findings.filter((f) => f.level === 'info')
   return (
-    <ul className="space-y-3">
-      {sorted.map((f, i) => (
-        <li key={i} className="flex gap-3">
-          <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ICON_CLS[f.level]}`}>{ICON[f.level]}</span>
-          <div className="min-w-0">
-            <div className="text-[15px] font-semibold leading-snug">{f.title}</div>
-            {f.detail && <div className="mt-0.5 text-sm text-muted">{f.detail}</div>}
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      <ul className="space-y-3">
+        {counted.map((f, i) => (
+          <FindingItem key={i} f={f} />
+        ))}
+      </ul>
+      {info.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Orientativo (no puntúa)</h4>
+          <ul className="space-y-3">
+            {info.map((f, i) => (
+              <FindingItem key={i} f={f} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }
 

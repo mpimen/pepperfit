@@ -73,6 +73,8 @@ export interface WorkoutSet {
   weightKg: number | null
   reps: number | null
   completed: boolean
+  /** reps en reserva al acabar la serie (0, 1, 2 o 3 = "3 o más"); opcional */
+  rir?: number | null
   previous: SetSuggestion | null
   /** objetivo de hoy calculado por el entrenador (sobrecarga progresiva) */
   target?: SetSuggestion | null
@@ -118,6 +120,8 @@ export interface Settings {
   defaultRestSeconds: number
   goal: Goal
   progressionHints: boolean
+  /** pedir el esfuerzo (RIR) de cada serie completada */
+  trackRir: boolean
   /** vacío = todas las rutinas una vez por semana */
   weekPlan: WeekPlanItem[]
   /** timestamp de la última exportación de copia de seguridad */
@@ -128,6 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultRestSeconds: 90,
   goal: 'mixto',
   progressionHints: true,
+  trackRir: true,
   weekPlan: [],
   lastBackupAt: null,
 }

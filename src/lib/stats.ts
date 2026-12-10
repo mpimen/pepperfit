@@ -7,6 +7,12 @@ export function estimate1RM(weightKg: number, reps: number): number {
   return weightKg * (1 + reps / 30)
 }
 
+/** Reps esperables con `weightKg` dado un 1RM estimado (inversa de Epley). */
+export function repsAtWeight(e1rm: number, weightKg: number): number {
+  if (e1rm <= 0 || weightKg <= 0) return 0
+  return Math.max(0, 30 * (e1rm / weightKg - 1))
+}
+
 export function setVolume(s: Pick<WorkoutSet, 'weightKg' | 'reps'>): number {
   return (s.weightKg ?? 0) * (s.reps ?? 0)
 }

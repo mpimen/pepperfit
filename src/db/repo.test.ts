@@ -83,9 +83,9 @@ describe('sugerencias de la sesión anterior', () => {
     const next = await startWorkoutFromRoutine(routine.id)
     expect(next.exercises[0].coach?.kind).toBe('increase')
     expect(next.exercises[0].sets.map((s) => s.target)).toEqual([
-      { weightKg: 82.5, reps: 6 },
-      { weightKg: 82.5, reps: 6 },
-      { weightKg: 82.5, reps: 6 },
+      { weightKg: 82.5, reps: 9 },
+      { weightKg: 82.5, reps: 9 },
+      { weightKg: 82.5, reps: 9 },
     ])
     // "Anterior" sigue mostrando lo que hiciste
     expect(next.exercises[0].sets[0].previous).toEqual({ weightKg: 80, reps: 10 })

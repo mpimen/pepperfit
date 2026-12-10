@@ -23,26 +23,37 @@ const pull = routine('pull', [re('pull-up', 4, 150), re('barbell-row'), re('face
 const legs = routine('legs', [re('squat', 4, 180), re('romanian-deadlift'), re('leg-press'), re('lying-leg-curl', 3, 60), re('hip-thrust'), re('standing-calf-raise', 3, 60)])
 
 describe('rating de rutina', () => {
-  it('una rutina bien montada puntúa alto', () => {
+  it('una rutina bien montada cumple todos los criterios', () => {
     const r = rateRoutine(push, exMap, 'hipertrofia')
-    expect(r.score).toBeGreaterThanOrEqual(85)
+    expect(r.verdict.met).toBe(r.verdict.total)
+    expect(r.verdict.total).toBeGreaterThan(0)
     expect(r.muscles.Pecho).toBe(7) // 4 press banca + 3 press inclinado
     expect(r.muscles.Tríceps).toBe(3 + 0.5 * (4 + 3 + 3)) // 3 directas + 0,5 × series de press banca, inclinado y militar
   })
 
-  it('mal orden, sin rangos, descansos cortos y exceso de series bajan la nota', () => {
-    const bad = routine('bad', [
-      re('db-fly', 8, 60, null),
-      re('cable-crossover', 6, 60, null),
-      re('bench-press', 5, 45, null),
-    ])
+  it('sin rangos y con descansos de menos de 60 s hay criterios sin cumplir', () => {
+    const bad = routine('bad', [re('db-fly', 8, 60, null), re('cable-crossover', 6, 45, null), re('bench-press', 5, 45, null)])
     const r = rateRoutine(bad, exMap, 'hipertrofia')
-    expect(r.score).toBeLessThan(70)
-    const titles = r.findings.map((f) => f.title).join(' | ')
-    expect(titles).toMatch(/Orden mejorable/)
+    expect(r.verdict.met).toBeLessThan(r.verdict.total)
+    const titles = r.findings.filter((f) => f.level !== 'info').map((f) => f.title).join(' | ')
     expect(titles).toMatch(/sin rango/)
-    expect(titles).toMatch(/Descanso corto/)
-    expect(titles).toMatch(/Demasiadas series en una sesión: Pecho/)
+    expect(titles).toMatch(/Descansos muy cortos/)
+  })
+
+  it('lo que no tiene evidencia (orden, series por sesión) es informativo y no cuenta', () => {
+    const odd = routine('odd', [re('db-fly', 8, 120), re('cable-crossover', 6, 120), re('bench-press', 5, 120)])
+    const r = rateRoutine(odd, exMap, 'hipertrofia')
+    const info = r.findings.filter((f) => f.level === 'info').map((f) => f.title).join(' | ')
+    expect(info).toMatch(/Orden/)
+    expect(info).toMatch(/Muchas series en una sesión: Pecho/)
+    const counted = r.findings.filter((f) => f.level !== 'info').length
+    expect(r.verdict.total).toBe(counted)
+  })
+
+  it('cada criterio con evidencia explica en qué se basa', () => {
+    const bad = routine('bad', [re('bench-press', 3, 30, null)])
+    const r = rateRoutine(bad, exMap, 'hipertrofia')
+    for (const f of r.findings.filter((x) => x.level === 'warn' || x.level === 'bad')) expect(f.why).toBeTruthy()
   })
 
   it('el objetivo cambia qué rangos son correctos', () => {
@@ -52,10 +63,15 @@ describe('rating de rutina', () => {
     expect(hip).toBe(false)
     expect(str).toBe(true)
   })
+
+  it('una rutina vacía no cumple nada', () => {
+    const r = rateRoutine(routine('vacia', []), exMap, 'mixto')
+    expect(r.verdict).toEqual({ met: 0, total: 1 })
+  })
 })
 
 describe('rating de la semana', () => {
-  it('PPL ×2 es mejor que una sola rutina de empuje', () => {
+  it('PPL ×2 cumple más criterios que una sola rutina de empuje', () => {
     const plan = [
       { routineId: 'push', timesPerWeek: 2 },
       { routineId: 'pull', timesPerWeek: 2 },
@@ -63,14 +79,28 @@ describe('rating de la semana', () => {
     ]
     const ppl = rateWeek(plan, [push, pull, legs], exMap, 'hipertrofia')
     const onlyPush = rateWeek([{ routineId: 'push', timesPerWeek: 1 }], [push, pull, legs], exMap, 'hipertrofia')
-    expect(ppl.score).toBeGreaterThan(onlyPush.score)
+    expect(ppl.verdict.met).toBeGreaterThan(onlyPush.verdict.met)
+    expect(ppl.verdict.total).toBe(onlyPush.verdict.total) // un criterio por músculo principal, igual en ambos
     expect(ppl.sessions).toBe(6)
     expect(onlyPush.findings.some((f) => f.level === 'bad' && f.title.startsWith('Espalda'))).toBe(true)
     expect(ppl.muscles.find((m) => m.muscle === 'Pecho')!.frequency).toBe(2)
   })
 
+  it('frecuencia, empuje/tirón e isquios son informativos y no puntúan', () => {
+    const r = rateWeek([{ routineId: 'push', timesPerWeek: 1 }], [push], exMap, 'hipertrofia')
+    const info = r.findings.filter((f) => f.level === 'info').map((f) => f.title).join(' | ')
+    expect(info).toMatch(/Solo 1 vez por semana/)
+    expect(info).toMatch(/Más empuje que tirón/)
+  })
+
   it('plan vacío = todas las rutinas una vez', () => {
     const r = rateWeek([], [push, pull], exMap, 'mixto')
     expect(r.sessions).toBe(2)
+  })
+
+  it('sin ninguna sesión no se inventa una nota', () => {
+    const r = rateWeek([{ routineId: 'push', timesPerWeek: 0 }], [push], exMap, 'mixto')
+    expect(r.verdict).toEqual({ met: 0, total: 0 })
+    expect(r.findings[0].level).toBe('info')
   })
 })

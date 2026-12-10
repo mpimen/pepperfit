@@ -9,7 +9,7 @@ import { formatKg, parseNumber } from '../lib/format'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { Button, Card, Empty, Header, Spinner } from '../components/ui'
 import { rateRoutine } from '../coach/rating'
-import { ScoreChip } from '../components/coach'
+import { VerdictChip } from '../components/coach'
 
 export default function RoutineEditor() {
   const { id } = useParams()
@@ -184,12 +184,12 @@ export default function RoutineEditor() {
 /** Nota en vivo mientras editas; el detalle completo está en Entrenador → Rutinas. */
 function RatingPreview({ routine, exMap, goal }: { routine: Routine; exMap: Map<string, Exercise>; goal: Goal }) {
   const r = rateRoutine(routine, exMap, goal)
-  const issues = r.findings.filter((f) => f.level !== 'good').slice(0, 3)
+  const issues = r.findings.filter((f) => f.level === 'bad' || f.level === 'warn').slice(0, 3)
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-bold">Valoración del entrenador</h3>
-        <ScoreChip score={r.score} />
+        <h3 className="font-bold">Criterios del entrenador</h3>
+        <VerdictChip verdict={r.verdict} />
       </div>
       <p className="mt-1 text-sm text-muted">
         {r.totalSets} series · ~{r.minutes} min

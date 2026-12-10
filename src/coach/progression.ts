@@ -1,8 +1,8 @@
 import type { CoachHint, ProgressionKind, SetSuggestion, Workout, WorkoutSet } from '../db/types'
 import { formatKg } from '../lib/format'
-import { estimate1RM } from '../lib/stats'
+import { estimate1RM, repsAtWeight } from '../lib/stats'
 
-type WorkSet = Pick<WorkoutSet, 'weightKg' | 'reps'>
+type WorkSet = Pick<WorkoutSet, 'weightKg' | 'reps' | 'rir'>
 
 export interface Session {
   startedAt: number
@@ -31,7 +31,7 @@ export function exerciseSessions(finishedDesc: Workout[], exerciseId: string, ro
     if (!ex) continue
     const sets = ex.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0)
     if (sets.length === 0) continue
-    sessions.push({ startedAt: w.startedAt, sets: sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps })) })
+    sessions.push({ startedAt: w.startedAt, sets: sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps, rir: s.rir ?? null })) })
   }
   if (routineId) {
     const idx = finishedDesc.findIndex((w) => w.routineId === routineId && w.exercises.some((e) => e.exerciseId === exerciseId))
@@ -44,19 +44,23 @@ export function exerciseSessions(finishedDesc: Workout[], exerciseId: string, ro
   return sessions
 }
 
-/** Mejor marca de una sesión: 1RM estimado, o reps máximas si no hay carga. */
+/** Mejor marca de una sesión: 1RM estimado, o reps máximas si no hay carga. Si hay RIR, cuenta como reps extra posibles. */
 export function sessionScore(s: Session): number {
   let best = 0
   for (const set of s.sets) {
     const kg = set.weightKg ?? 0
-    const reps = set.reps ?? 0
+    const reps = (set.reps ?? 0) + (set.rir ?? 0)
     best = Math.max(best, kg > 0 ? estimate1RM(kg, reps) : reps)
   }
   return best
 }
 
 const STALL_SESSIONS = 3
-const DELOAD_SESSIONS = 4
+const STALL_ESCALATE_SESSIONS = 4
+/** Salto de peso a partir del cual se avisa de que las reps van a bajar bastante (ACSM: 2–10 %). */
+const BIG_JUMP = 0.1
+/** Con salto grande se permite llegar a `max` + este nº de reps antes de subir igualmente. */
+const EXTRA_REPS_BEFORE_BIG_JUMP = 2
 
 /** Nº de sesiones recientes seguidas sin superar la mejor marca anterior a ellas. */
 export function sessionsWithoutImprovement(sessions: Session[]): number {
@@ -69,10 +73,6 @@ export function sessionsWithoutImprovement(sessions: Session[]): number {
     n = i + 1
   }
   return n
-}
-
-function roundTo(x: number, step: number) {
-  return Math.round(x / step) * step
 }
 
 const kgx = (kg: number | null, reps: number | null) => (kg ? `${formatKg(kg)} kg × ${reps}` : `${reps} reps`)
@@ -88,35 +88,43 @@ export function computeProgression({ sessions, repRange, incrementKg }: Progress
   const workWeight = Math.max(...sets.map((s) => s.weightKg ?? 0))
   const loaded = workWeight > 0 && incrementKg !== null
   const allHit = sets.every((s) => (s.reps ?? 0) >= max)
+  // series claramente fáciles: esfuerzo anotado en todas y con 3+ reps en reserva
+  const easy = loaded && !allHit && sets.every((s) => (s.reps ?? 0) >= min && s.rir != null && s.rir >= 3)
   const plateau = sessionsWithoutImprovement(sessions)
 
   const hint = (kind: ProgressionKind, message: string, targets: SetSuggestion[]): ProgressionResult => ({ kind, message, targets })
 
-  if (allHit) {
-    if (!loaded) {
-      const targets = sets.map((s) => ({ weightKg: s.weightKg, reps: (s.reps ?? 0) + 1 }))
-      return hint('bodyweight', `Llegas a ${max}+ reps: añade lastre o una variante más difícil`, targets)
-    }
+  if (allHit && !loaded) {
+    const targets = sets.map((s) => ({ weightKg: s.weightKg, reps: (s.reps ?? 0) + 1 }))
+    return hint('bodyweight', `Llegas a ${max}+ reps: añade lastre o una variante más difícil`, targets)
+  }
+
+  if ((allHit || easy) && loaded) {
     const next = workWeight + incrementKg
-    return hint(
-      'increase',
-      `↑ Sube a ${formatKg(next)} kg × ${min}`,
-      sets.map(() => ({ weightKg: next, reps: min })),
-    )
+    const jump = (next - workWeight) / workWeight
+    const topReps = Math.max(...sets.map((s) => s.reps ?? 0))
+    // salto > 10 % (mancuernas pequeñas): antes de subir, se suman reps por encima del rango
+    if (jump > BIG_JUMP && topReps < max + EXTRA_REPS_BEFORE_BIG_JUMP) {
+      const reps = topReps + 1
+      return hint(
+        'reps',
+        `Subir ${formatKg(incrementKg)} kg es un salto del ${Math.round(jump * 100)} %: suma reps (objetivo ${reps}) antes de subir`,
+        sets.map((s) => ({ weightKg: s.weightKg, reps })),
+      )
+    }
+    // al subir carga bajan las reps: se estiman con el 1RM de la última sesión en vez de volver al mínimo
+    const reps = Math.min(max, Math.max(min, Math.round(repsAtWeight(sessionScore(last), next))))
+    return hint('increase', `↑ ${easy ? 'Series fáciles: sube' : 'Sube'} a ${formatKg(next)} kg × ${reps}`, sets.map(() => ({ weightKg: next, reps })))
   }
 
-  if (loaded && plateau >= DELOAD_SESSIONS) {
-    const w = roundTo(workWeight * 0.9, incrementKg || 2.5)
-    return hint(
-      'deload',
-      `↓ ${plateau} sesiones sin mejorar: descarga a ${formatKg(w)} kg y vuelve a subir`,
-      sets.map(() => ({ weightKg: w, reps: max })),
-    )
-  }
-
-  const targets = sets.map((s) => ({ weightKg: s.weightKg, reps: Math.min(max, Math.max(min, (s.reps ?? 0) + 1)) }))
+  // una serie al fallo (RIR 0) no pide +1 rep: se repite el objetivo
+  const targets = sets.map((s) => ({ weightKg: s.weightKg, reps: Math.min(max, Math.max(min, (s.reps ?? 0) + (s.rir === 0 ? 0 : 1))) }))
   if (plateau >= STALL_SESSIONS) {
-    return hint('stalled', `Estancado ${plateau} sesiones: mantén ${kgx(workWeight || null, sets[0].reps)} y cuida la técnica`, targets)
+    const tip =
+      plateau >= STALL_ESCALATE_SESSIONS
+        ? 'cambia a una variante del ejercicio o baja el volumen una semana'
+        : 'revisa descanso, sueño y que acabas las series cerca del fallo'
+    return hint('stalled', `Estancado ${plateau} sesiones con ${kgx(workWeight || null, sets[0].reps)}: ${tip}`, targets)
   }
   const top = targets[0]
   return hint('reps', `+1 rep: objetivo ${kgx(top.weightKg, top.reps)}`, targets)

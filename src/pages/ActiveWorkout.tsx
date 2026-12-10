@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../db/schema'
-import { useExerciseMap } from '../db/hooks'
+import { useExerciseMap, useSettings } from '../db/hooks'
 import {
   buildExercisesToAdd,
   createRoutineFromWorkout,
@@ -52,6 +52,7 @@ export default function ActiveWorkout() {
   const [rest, setRestState] = useState<RestState | null>(loadRest)
   const [routineName, setRoutineName] = useState('')
   const [ask, dialog] = useConfirm()
+  const settings = useSettings()
   const now = useNow()
   /** true tras un cambio del usuario; false al cargar y al terminar/descartar */
   const dirty = useRef(false)
@@ -201,6 +202,7 @@ export default function ActiveWorkout() {
                     key={s.id}
                     set={s}
                     label={n}
+                    trackRir={settings?.trackRir ?? true}
                     onChange={(patch) => updateSet(i, k, patch)}
                     onToggle={() => toggleSet(i, k)}
                     onLabelClick={() => setMenu({ kind: 'set', exIdx: i, setIdx: k })}
