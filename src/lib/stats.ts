@@ -1,4 +1,5 @@
 import type { Workout, WorkoutSet } from '../db/types'
+import { sameVariant, type Variant } from './variant'
 
 /** 1RM estimado (Epley). */
 export function estimate1RM(weightKg: number, reps: number): number {
@@ -34,12 +35,13 @@ export interface ExerciseBests {
   maxReps: number
 }
 
-export function exerciseBests(finished: Workout[], exerciseId: string, before?: number): ExerciseBests {
+/** Mejores marcas de los bloques que cumplen `match` (normalmente la misma variante: ejercicio + agarre). */
+export function exerciseBests(finished: Workout[], match: (e: Variant) => boolean, before?: number): ExerciseBests {
   const b: ExerciseBests = { maxWeight: 0, best1RM: 0, bestSetVolume: 0, maxReps: 0 }
   for (const w of finished) {
     if (before !== undefined && w.startedAt >= before) continue
     for (const e of w.exercises) {
-      if (e.exerciseId !== exerciseId) continue
+      if (!match(e)) continue
       for (const s of e.sets) {
         if (!s.completed || s.type === 'warmup') continue
         const kg = s.weightKg ?? 0
@@ -57,13 +59,14 @@ export function exerciseBests(finished: Workout[], exerciseId: string, before?: 
 /** Nº de récords personales (peso máx. o 1RM estimado) batidos en un entreno. */
 export function countPRs(workout: Workout, allFinished: Workout[]): number {
   let prs = 0
-  const seen = new Set<string>()
+  const seen: Variant[] = []
   for (const e of workout.exercises) {
-    if (seen.has(e.exerciseId)) continue
-    seen.add(e.exerciseId)
-    const prev = exerciseBests(allFinished, e.exerciseId, workout.startedAt)
+    if (seen.some((v) => sameVariant(v, e))) continue
+    seen.push(e)
+    const match = (x: Variant) => sameVariant(x, e)
+    const prev = exerciseBests(allFinished, match, workout.startedAt)
     if (prev.maxWeight === 0 && prev.best1RM === 0) continue // primera vez: no cuenta como PR
-    const cur = exerciseBests([workout], e.exerciseId)
+    const cur = exerciseBests([workout], match)
     if (cur.maxWeight > prev.maxWeight || cur.best1RM > prev.best1RM + 0.01) prs++
   }
   return prs

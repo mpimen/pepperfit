@@ -10,6 +10,8 @@ import { ExercisePicker } from '../components/ExercisePicker'
 import { Button, Card, Empty, Header, Spinner } from '../components/ui'
 import { rateRoutine } from '../coach/rating'
 import { VerdictChip } from '../components/coach'
+import { GRIP_LABEL, gripsFor } from '../lib/variant'
+import type { Grip } from '../db/types'
 
 export default function RoutineEditor() {
   const { id } = useParams()
@@ -134,6 +136,23 @@ export default function RoutineEditor() {
                 />
                 kg
               </label>
+              {gripsFor(exMap.get(re.exerciseId)).length > 0 && (
+                <label className="flex items-center gap-2">
+                  Agarre
+                  <select
+                    className="rounded-md border border-line-strong bg-field px-2 py-1.5"
+                    value={re.grip ?? ''}
+                    onChange={(e) => setEx(i, { grip: (e.target.value || null) as Grip | null })}
+                  >
+                    <option value="">Sin indicar</option>
+                    {gripsFor(exMap.get(re.exerciseId)).map((g) => (
+                      <option key={g} value={g}>
+                        {GRIP_LABEL[g]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="flex items-center gap-2">
                 Descanso
                 <select

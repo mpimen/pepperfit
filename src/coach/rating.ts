@@ -1,6 +1,6 @@
 import type { Exercise, Goal, Routine, WeekPlanItem } from '../db/types'
 import { GOALS } from './goals'
-import { MAJOR_MUSCLES, TRACKED_MUSCLES, exerciseProfile, type TrackedMuscle } from './muscles'
+import { MAJOR_MUSCLES, REGIONS, TRACKED_MUSCLES, exerciseProfile, exerciseRegions, type Region, type TrackedMuscle } from './muscles'
 
 /** good = criterio cumplido, warn/bad = mejorable (bad = falta algo importante), info = orientativo, no cuenta. */
 export type FindingLevel = 'good' | 'warn' | 'bad' | 'info'
@@ -149,6 +149,8 @@ export interface WeekMuscle {
   /** sesiones por semana con ≥ 2 series ponderadas de ese músculo */
   frequency: number
   status: 'low' | 'ok' | 'high' | 'none'
+  /** reparto orientativo entre las partes del músculo (vacío si no tiene partes) */
+  regions: { region: Region; sets: number }[]
 }
 
 export interface WeekRating {
@@ -175,12 +177,15 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
   const byId = new Map(routines.map((r) => [r.id, r]))
   const total = emptyMuscles()
   const freq = emptyMuscles()
+  const regionTotal: Partial<Record<Region, number>> = {}
   let sessions = 0
   for (const it of items) {
     const r = byId.get(it.routineId)
     if (!r) continue
     sessions += it.timesPerWeek
     const m = routineMuscleSets(r, exMap)
+    for (const [region, n] of Object.entries(routineRegionSets(r, exMap)) as [Region, number][])
+      regionTotal[region] = (regionTotal[region] ?? 0) + n * it.timesPerWeek
     for (const k of TRACKED_MUSCLES) {
       total[k] += m[k] * it.timesPerWeek
       if (m[k] >= 2) freq[k] += it.timesPerWeek
@@ -190,7 +195,8 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
   const muscles: WeekMuscle[] = TRACKED_MUSCLES.map((muscle) => {
     const sets = round1(total[muscle])
     const status = sets === 0 ? 'none' : sets < lo ? 'low' : sets > hi * 1.25 ? 'high' : 'ok'
-    return { muscle, sets, frequency: freq[muscle], status }
+    const parts: readonly Region[] = (REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []
+    return { muscle, sets, frequency: freq[muscle], status, regions: parts.map((region) => ({ region, sets: round1(regionTotal[region] ?? 0) })) }
   })
 
   const f: Finding[] = []
@@ -236,7 +242,38 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
   const hams = total.Isquiotibiales
   if (quads > 0 && hams < quads * 0.5) f.push({ level: 'info', title: 'Isquios por debajo de cuádriceps', detail: `Cuádriceps ${formatSets(quads)} vs isquios ${formatSets(hams)} series.`, why: 'Criterio habitual; sin evidencia directa.' })
 
+  // Partes que se suelen quedar cortas con solo ejercicios básicos (orientativo, no cuenta)
+  const thin = muscles.flatMap((m) =>
+    m.sets >= lo / 2 ? m.regions.filter((r) => WATCH_REGIONS.includes(r.region) && r.sets < MIN_REGION_SETS) : [],
+  )
+  if (thin.length)
+    f.push({
+      level: 'info',
+      title: `Poco trabajo directo: ${list(thin.map((r) => r.region))}`,
+      detail: `${thin.map((r) => `${r.region}: ${formatSets(r.sets)} series/sem`).join(' · ')}. ${thin.map((r) => REGION_ADVICE[r.region]).filter(Boolean).join(' ')}`,
+      why: 'Reparto por partes según biomecánica y algunos estudios de hipertrofia regional; orientativo.',
+    })
+
   return { verdict: verdict(f), findings: f, muscles, range: [lo, hi], sessions }
+}
+
+/** Partes de músculo que conviene vigilar: las que los ejercicios básicos apenas trabajan. */
+const WATCH_REGIONS: Region[] = ['Pecho superior', 'Deltoide lateral', 'Deltoide posterior']
+const MIN_REGION_SETS = 2
+const REGION_ADVICE: Partial<Record<Region, string>> = {
+  'Pecho superior': 'Press inclinado.',
+  'Deltoide lateral': 'Elevaciones laterales.',
+  'Deltoide posterior': 'Pájaros o face pull.',
+}
+
+/** Series ponderadas por parte de músculo en una rutina. */
+export function routineRegionSets(routine: Routine, exMap: Map<string, Exercise>): Partial<Record<Region, number>> {
+  const out: Partial<Record<Region, number>> = {}
+  for (const re of routine.exercises) {
+    for (const [region, w] of Object.entries(exerciseRegions(exMap.get(re.exerciseId), re.exerciseId)) as [Region, number][])
+      out[region] = (out[region] ?? 0) + w * re.sets
+  }
+  return out
 }
 
 export function formatSets(n: number) {

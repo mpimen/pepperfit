@@ -133,19 +133,34 @@ describe('historial para progresar', () => {
 
   it('solo usa la misma rutina; las otras no cuentan', () => {
     const finished = [w(3, 'B', [set(60, 8)]), w(2, 'A', [set(80, 10)]), w(1, 'A', [set(77.5, 10)])]
-    const h = progressionHistory(finished, 'bench', 'A')
+    const h = progressionHistory(finished, { exerciseId: 'bench' }, 'A')
     expect(h.reference).toBe(false)
     expect(h.sessions.map((x) => x.startedAt)).toEqual([2, 1])
   })
 
   it('sin sesiones en la rutina: usa cualquier entreno como referencia', () => {
-    const h = progressionHistory([w(3, 'B', [set(60, 8)])], 'bench', 'A')
+    const h = progressionHistory([w(3, 'B', [set(60, 8)])], { exerciseId: 'bench' }, 'A')
     expect(h.reference).toBe(true)
     expect(h.sessions).toHaveLength(1)
   })
 
+  it('otro agarre no cuenta para progresar; si nunca se hizo con ese agarre, cualquier agarre sirve de referencia', () => {
+    const gripped = (startedAt: number, grip: 'abierto' | 'cerrado', kg: number): Workout => {
+      const x = w(startedAt, 'A', [set(kg, 10)])
+      x.exercises[0].grip = grip
+      return x
+    }
+    const finished = [gripped(3, 'cerrado', 70), gripped(2, 'abierto', 55), gripped(1, 'abierto', 52.5)]
+    const open = progressionHistory(finished, { exerciseId: 'bench', grip: 'abierto' }, 'A')
+    expect(open.reference).toBe(false)
+    expect(open.sessions.map((x) => x.sets[0].weightKg)).toEqual([55, 52.5])
+    const neutral = progressionHistory(finished, { exerciseId: 'bench', grip: 'neutro' }, 'A')
+    expect(neutral.reference).toBe(true)
+    expect(neutral.sessions[0].sets[0].weightKg).toBe(70)
+  })
+
   it('serie al fallo cuenta como RIR 0 y el calentamiento no cuenta', () => {
-    const h = progressionHistory([w(1, 'A', [set(40, 10, { type: 'warmup' }), set(80, 8, { type: 'failure' })])], 'bench', 'A')
+    const h = progressionHistory([w(1, 'A', [set(40, 10, { type: 'warmup' }), set(80, 8, { type: 'failure' })])], { exerciseId: 'bench' }, 'A')
     expect(h.sessions[0].sets).toEqual([{ weightKg: 80, reps: 8, rir: 0 }])
   })
 })

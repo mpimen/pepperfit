@@ -4,6 +4,8 @@ import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { deleteExercise } from '../db/repo'
 import { formatKg, formatSet, formatShortDate } from '../lib/format'
 import { estimate1RM, exerciseBests } from '../lib/stats'
+import { GRIP_LABEL, type Variant } from '../lib/variant'
+import type { Grip } from '../db/types'
 import { ExerciseForm } from '../components/ExerciseForm'
 import { useConfirm } from '../components/confirm'
 import { Button, Card, Empty, Header, Spinner } from '../components/ui'
@@ -50,23 +52,31 @@ export default function ExerciseDetail() {
   const workouts = useFinishedWorkouts()
   const [metric, setMetric] = useState<Metric>('weight')
   const [editing, setEditing] = useState(false)
+  const [grip, setGrip] = useState<Grip | null | 'all'>('all')
   const [ask, dialog] = useConfirm()
 
   const sessions = useMemo(() => {
     if (!workouts) return []
     return workouts
       .map((w) => {
-        const sets = w.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets.filter((s) => s.completed))
-        return { w, sets }
+        const blocks = w.exercises.filter((e) => e.exerciseId === id && (grip === 'all' || (e.grip ?? null) === grip))
+        const sets = blocks.flatMap((e) => e.sets.filter((s) => s.completed))
+        return { w, sets, grips: [...new Set(blocks.map((e) => e.grip ?? null))] }
       })
       .filter((x) => x.sets.length > 0)
-  }, [workouts, id])
+  }, [workouts, id, grip])
+
+  // agarres con los que se ha hecho el ejercicio (null = sin indicar)
+  const usedGrips = useMemo(
+    () => [...new Set((workouts ?? []).flatMap((w) => w.exercises.filter((e) => e.exerciseId === id).map((e) => e.grip ?? null)))],
+    [workouts, id],
+  )
 
   const ex = exMap?.get(id!)
   if (!exMap || !workouts) return <Spinner />
   if (!ex) return <Empty>Ejercicio no encontrado.</Empty>
 
-  const bests = exerciseBests(workouts, ex.id)
+  const bests = exerciseBests(workouts, (e: Variant) => e.exerciseId === ex.id && (grip === 'all' || (e.grip ?? null) === grip))
   const points = [...sessions].reverse().map(({ w, sets }) => {
     const work = sets.filter((s) => s.type !== 'warmup')
     const y =
@@ -98,6 +108,20 @@ export default function ExerciseDetail() {
         <p className="text-sm text-muted">
           {ex.muscleGroup} · {ex.equipment}
         </p>
+
+        {usedGrips.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Agarre">
+            {(['all', ...usedGrips] as const).map((g) => (
+              <button
+                key={g ?? 'none'}
+                onClick={() => setGrip(g)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${grip === g ? 'bg-ink text-white' : 'bg-field text-ink-2'}`}
+              >
+                {g === 'all' ? 'Todos los agarres' : g ? GRIP_LABEL[g] : 'Sin indicar'}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-2 text-center">
           <Card className="p-2">
@@ -136,11 +160,14 @@ export default function ExerciseDetail() {
 
         <h2 className="pt-2 font-semibold">Historial</h2>
         {sessions.length === 0 && <Empty>Aún no has hecho este ejercicio.</Empty>}
-        {sessions.map(({ w, sets }) => (
+        {sessions.map(({ w, sets, grips }) => (
           <Link key={w.id} to={`/history/${w.id}`} className="block">
             <Card className="p-3 active:bg-field">
               <div className="flex justify-between text-sm">
-                <span className="font-medium">{w.name}</span>
+                <span className="font-medium">
+                  {w.name}
+                  {grips.some(Boolean) && <span className="font-normal text-muted"> · {grips.map((g) => (g ? GRIP_LABEL[g].toLowerCase() : 'sin agarre')).join(', ')}</span>}
+                </span>
                 <span className="text-faint">{formatShortDate(w.startedAt)}</span>
               </div>
               <div className="mt-1 text-sm text-ink-2">{sets.map((s) => formatSet(s)).join(' · ')}</div>

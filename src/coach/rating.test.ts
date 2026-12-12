@@ -103,4 +103,15 @@ describe('rating de la semana', () => {
     expect(r.verdict).toEqual({ met: 0, total: 0 })
     expect(r.findings[0].level).toBe('info')
   })
+
+  it('reparte por partes del músculo y avisa (sin puntuar) si el pecho superior apenas se trabaja', () => {
+    const flat = routine('flat', [re('bench-press', 4), re('chest-press-machine', 4), re('lateral-raise', 3), re('rear-delt-fly', 3)])
+    const w = rateWeek([{ routineId: 'flat', timesPerWeek: 1 }], [flat], exMap, 'hipertrofia')
+    const chest = w.muscles.find((m) => m.muscle === 'Pecho')!
+    expect(chest.regions.find((r) => r.region === 'Pecho superior')!.sets).toBe(0)
+    const tip = w.findings.find((f) => f.title.startsWith('Poco trabajo directo'))
+    expect(tip?.level).toBe('info')
+    expect(tip?.title).toContain('Pecho superior')
+    expect(tip?.title).not.toContain('Deltoide lateral')
+  })
 })

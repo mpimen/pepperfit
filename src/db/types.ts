@@ -29,6 +29,10 @@ export const EQUIPMENT = [
 ] as const
 export type Equipment = (typeof EQUIPMENT)[number]
 
+/** Agarre o accesorio: el mismo ejercicio con otro agarre se registra y progresa por separado. */
+export const GRIPS = ['abierto', 'cerrado', 'neutro', 'supino', 'prono', 'cuerda'] as const
+export type Grip = (typeof GRIPS)[number]
+
 interface Timestamps {
   createdAt: number
   updatedAt: number
@@ -52,6 +56,8 @@ export interface RoutineExercise {
   notes: string
   /** salto de peso propio; null = por defecto según material */
   incrementKg?: number | null
+  /** null/ausente = sin especificar */
+  grip?: Grip | null
 }
 
 export interface Routine extends Timestamps {
@@ -94,6 +100,7 @@ export interface WorkoutExercise {
   notes: string
   sets: WorkoutSet[]
   coach?: CoachHint | null
+  grip?: Grip | null
   /** foto del momento: nombre del ejercicio al terminar el entreno (los antiguos no lo tienen) */
   name?: string
   /** rango de reps de la rutina al empezar el entreno */

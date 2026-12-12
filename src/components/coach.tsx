@@ -131,6 +131,11 @@ export function MuscleBars({ muscles, range, unit = 'series/sem' }: { muscles: W
               {formatSets(m.sets)}
               {range && <span className={`block text-[10px] font-medium ${STATUS[m.status].cls}`}>{STATUS[m.status].label}</span>}
             </span>
+            {m.sets > 0 && m.regions.length > 0 && (
+              <p className="col-start-2 col-end-4 -mt-1.5 text-[11px] leading-snug text-faint">
+                {m.regions.map((r) => `${r.region.replace(/^(Pecho|Deltoide|Tríceps|Glúteo) /, '')} ${formatSets(r.sets)}`).join(' · ')}
+              </p>
+            )}
           </div>
         ))}
       </div>

@@ -129,6 +129,131 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'power-clean': P({ Glúteos: 0.5, Cuádriceps: 0.5, Isquiotibiales: 0.5, Espalda: 0.5 }, true, true),
 }
 
+/**
+ * Partes de cada músculo (uso interno: reparto orientativo y mapa del cuerpo). Los músculos sin entrada se tratan
+ * como una sola parte. Reparto por biomecánica y algunos estudios (ver docs/coach-evidence.md): no puntúa.
+ */
+export const REGIONS = {
+  Pecho: ['Pecho superior', 'Pecho medio', 'Pecho inferior'],
+  Espalda: ['Dorsal', 'Espalda alta', 'Lumbar'],
+  Hombros: ['Deltoide anterior', 'Deltoide lateral', 'Deltoide posterior'],
+  Tríceps: ['Tríceps cabeza larga', 'Tríceps cabezas lateral y medial'],
+  Cuádriceps: ['Recto femoral', 'Vastos'],
+  Glúteos: ['Glúteo mayor', 'Glúteo medio'],
+  Gemelos: ['Gastrocnemio', 'Sóleo'],
+  Abdominales: ['Recto abdominal', 'Oblicuos'],
+} as const satisfies Partial<Record<TrackedMuscle, readonly string[]>>
+export type Region = (typeof REGIONS)[keyof typeof REGIONS][number]
+
+/**
+ * Partes que trabaja cada ejercicio. Por cada músculo del perfil, su peso se reparte a partes iguales entre las partes
+ * indicadas de ese músculo; si no se indica ninguna, entre todas (trabajo general).
+ */
+export const REGION_FOCUS: Record<string, Region[]> = {
+  'bench-press': ['Pecho medio', 'Pecho inferior', 'Deltoide anterior'],
+  'incline-bench-press': ['Pecho superior', 'Deltoide anterior'],
+  'decline-bench-press': ['Pecho inferior'],
+  'db-bench-press': ['Pecho medio', 'Pecho inferior', 'Deltoide anterior'],
+  'db-incline-press': ['Pecho superior', 'Deltoide anterior'],
+  'chest-press-machine': ['Pecho medio', 'Pecho inferior', 'Deltoide anterior'],
+  'converging-chest-press': ['Pecho medio', 'Pecho inferior', 'Deltoide anterior'],
+  'multi-press': ['Pecho medio', 'Deltoide anterior'],
+  'push-up': ['Pecho medio', 'Pecho inferior', 'Deltoide anterior'],
+  dips: ['Pecho inferior', 'Deltoide anterior'],
+  'close-grip-bench': ['Pecho medio', 'Deltoide anterior'],
+  'assisted-dips': ['Pecho inferior', 'Deltoide anterior'],
+
+  deadlift: ['Lumbar', 'Espalda alta', 'Glúteo mayor'],
+  'pull-up': ['Dorsal'],
+  'chin-up': ['Dorsal'],
+  'lat-pulldown': ['Dorsal'],
+  'diverging-lat-pulldown': ['Dorsal'],
+  'assisted-pull-up': ['Dorsal'],
+  'straight-arm-pulldown': ['Dorsal'],
+  'barbell-row': ['Dorsal', 'Espalda alta', 'Deltoide posterior'],
+  'db-row': ['Dorsal'],
+  'seated-cable-row': ['Dorsal', 'Espalda alta'],
+  't-bar-row': ['Dorsal', 'Espalda alta'],
+  't-bar-row-machine': ['Dorsal', 'Espalda alta'],
+  'machine-row': ['Dorsal', 'Espalda alta'],
+  'diverging-seated-row': ['Dorsal', 'Espalda alta'],
+  'low-row-plate': ['Dorsal'],
+  'incline-lever-row': ['Dorsal', 'Espalda alta'],
+  'high-row': ['Espalda alta', 'Deltoide posterior'],
+  'back-extension': ['Lumbar', 'Glúteo mayor'],
+  'back-extension-machine': ['Lumbar'],
+  shrug: ['Espalda alta'],
+  'romanian-deadlift': ['Lumbar', 'Glúteo mayor'],
+  'farmers-walk': ['Espalda alta'],
+  'power-clean': ['Espalda alta', 'Glúteo mayor'],
+
+  'overhead-press': ['Deltoide anterior', 'Deltoide lateral'],
+  'db-shoulder-press': ['Deltoide anterior', 'Deltoide lateral'],
+  'machine-shoulder-press': ['Deltoide anterior', 'Deltoide lateral'],
+  'converging-shoulder-press': ['Deltoide anterior', 'Deltoide lateral'],
+  'lateral-raise': ['Deltoide lateral'],
+  'cable-lateral-raise': ['Deltoide lateral'],
+  'machine-lateral-raise': ['Deltoide lateral'],
+  'front-raise': ['Deltoide anterior'],
+  'rear-delt-fly': ['Deltoide posterior'],
+  'machine-rear-delt-fly': ['Deltoide posterior'],
+  'face-pull': ['Deltoide posterior', 'Espalda alta'],
+  'upright-row': ['Deltoide lateral', 'Espalda alta'],
+
+  'overhead-triceps-ext': ['Tríceps cabeza larga'],
+  'skull-crusher': ['Tríceps cabeza larga'],
+  'triceps-pushdown': ['Tríceps cabezas lateral y medial'],
+  'db-kickback': ['Tríceps cabezas lateral y medial'],
+
+  squat: ['Vastos', 'Glúteo mayor'],
+  'front-squat': ['Vastos', 'Glúteo mayor'],
+  'hack-squat': ['Vastos', 'Glúteo mayor'],
+  'leg-press': ['Vastos', 'Glúteo mayor'],
+  'pendulum-squat': ['Vastos', 'Glúteo mayor'],
+  'belt-squat': ['Vastos', 'Glúteo mayor'],
+  'goblet-squat': ['Vastos', 'Glúteo mayor'],
+  'bulgarian-split-squat': ['Vastos', 'Glúteo mayor', 'Glúteo medio'],
+  lunge: ['Vastos', 'Glúteo mayor', 'Glúteo medio'],
+  'leg-extension': ['Recto femoral', 'Vastos'],
+  'reclining-leg-extension': ['Recto femoral'],
+  'hip-adduction': ['Vastos'],
+  'db-romanian-deadlift': ['Glúteo mayor'],
+  'hip-thrust': ['Glúteo mayor'],
+  'machine-hip-thrust': ['Glúteo mayor'],
+  'standing-hip-thrust-machine': ['Glúteo mayor'],
+  'glute-kickback': ['Glúteo mayor'],
+  'machine-glute-kickback': ['Glúteo mayor'],
+  'kettlebell-swing': ['Glúteo mayor'],
+  'hip-abduction': ['Glúteo medio'],
+  'standing-calf-raise': ['Gastrocnemio'],
+  'leg-press-calf-raise': ['Gastrocnemio'],
+  'seated-calf-raise': ['Sóleo'],
+
+  crunch: ['Recto abdominal'],
+  'cable-crunch': ['Recto abdominal'],
+  'machine-crunch': ['Recto abdominal'],
+  'hanging-leg-raise': ['Recto abdominal'],
+  'ab-wheel': ['Recto abdominal'],
+  'russian-twist': ['Oblicuos'],
+  'rotary-torso': ['Oblicuos'],
+}
+
+export type RegionWeights = Partial<Record<Region, number>>
+
+/** Peso de cada parte de músculo en un ejercicio (la suma por músculo = su peso en el perfil). */
+export function exerciseRegions(ex: Pick<Exercise, 'id' | 'muscleGroup'> | undefined, exerciseId: string): RegionWeights {
+  const focus = REGION_FOCUS[exerciseId] ?? []
+  const out: RegionWeights = {}
+  for (const [muscle, weight] of Object.entries(exerciseProfile(ex, exerciseId).muscles) as [TrackedMuscle, number][]) {
+    const all: readonly Region[] = (REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []
+    if (all.length === 0) continue
+    const picked = all.filter((r) => focus.includes(r))
+    const parts = picked.length ? picked : all
+    for (const r of parts) out[r] = (out[r] ?? 0) + weight / parts.length
+  }
+  return out
+}
+
 const LOWER_GROUPS: MuscleGroup[] = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Gemelos']
 
 function isTracked(m: MuscleGroup): m is TrackedMuscle {

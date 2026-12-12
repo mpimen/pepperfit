@@ -4,6 +4,7 @@ import { db } from '../db/schema'
 import { useExerciseMap, useSettings } from '../db/hooks'
 import {
   buildExercisesToAdd,
+  regripExercise,
   createRoutineFromWorkout,
   discardWorkout,
   finishWorkout,
@@ -14,7 +15,8 @@ import {
   saveWorkout,
   updateRoutineFromWorkout,
 } from '../db/repo'
-import type { SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/types'
+import type { Grip, SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/types'
+import { GRIP_LABEL, gripsFor, sameVariant, variantName } from '../lib/variant'
 import { formatClock } from '../lib/format'
 import { unlockAudio } from '../lib/alert'
 import { loadRest, saveRest, type RestState } from '../lib/rest'
@@ -32,6 +34,7 @@ type Menu =
   | { kind: 'exercise'; exIdx: number }
   | { kind: 'set'; exIdx: number; setIdx: number }
   | { kind: 'rest'; exIdx: number }
+  | { kind: 'grip'; exIdx: number }
   | { kind: 'finish' }
   | { kind: 'routine-update'; done: Workout; routineId: string }
   | { kind: 'save-routine'; done: Workout }
@@ -113,19 +116,26 @@ export default function ActiveWorkout() {
     const reps = set.reps ?? hint?.reps ?? null
     if (reps === null) return // nada que apuntar
     updateSet(i, s, { completed: true, weightKg, reps })
-    celebrate({ ...set, weightKg, reps }, ex.exerciseId)
+    celebrate({ ...set, weightKg, reps }, ex)
     // el audio solo se puede desbloquear dentro de un gesto del usuario (iOS): este tap es el momento
     unlockAudio()
     if (ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds })
   }
 
-  function celebrate(set: WorkoutSet, exerciseId: string) {
+  function celebrate(set: WorkoutSet, ex: WorkoutExercise) {
     if (!finished) return
     // las series ya hechas hoy también cuentan: el segundo 80 kg seguido no es otro récord
-    const c = celebrateSet(set, set.previous, exerciseBests([...finished, w!], exerciseId))
+    const c = celebrateSet(set, set.previous, exerciseBests([...finished, w!], (x) => sameVariant(x, ex)))
     if (!c) return
     setCheer({ ...c, id: Date.now() })
     if (c.kind === 'pr') void confetti({ particleCount: 90, spread: 70, origin: { y: 0.7 }, disableForReducedMotion: true })
+  }
+
+  async function changeGrip(idx: number, grip: Grip | null) {
+    setMenu(null)
+    if (!w || (w.exercises[idx].grip ?? null) === grip) return
+    const block = await regripExercise(w, idx, grip)
+    update((cur) => ({ ...cur, exercises: cur.exercises.map((e) => (e.id === block.id ? { ...e, grip, coach: block.coach, sets: e.sets.map((s, k) => ({ ...s, previous: block.sets[k]?.previous ?? s.previous, target: block.sets[k]?.target ?? null })) } : e)) }))
   }
 
   async function finish() {
@@ -207,7 +217,7 @@ export default function ActiveWorkout() {
           return (
             <Card key={ex.id} className="overflow-hidden pb-3 pt-3">
               <div className="flex items-center gap-2 px-4">
-                <h3 className="flex-1 text-[17px] font-bold tracking-tight">{exMap.get(ex.exerciseId)?.name ?? 'Ejercicio borrado'}</h3>
+                <h3 className="flex-1 text-[17px] font-bold tracking-tight">{variantName(exMap.get(ex.exerciseId)?.name ?? 'Ejercicio borrado', ex.grip)}</h3>
                 <button className="px-2 text-xl leading-none text-muted" onClick={() => setMenu({ kind: 'exercise', exIdx: i })} aria-label="Opciones">
                   ⋯
                 </button>
@@ -222,6 +232,14 @@ export default function ActiveWorkout() {
               <button className="mx-4 mt-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent" onClick={() => setMenu({ kind: 'rest', exIdx: i })}>
                 ⏱ Descanso: {ex.restSeconds ? formatClock(ex.restSeconds) : 'desactivado'}
               </button>
+              {gripsFor(exMap.get(ex.exerciseId)).length > 0 && (
+                <button
+                  className="ml-[-0.5rem] mt-1.5 rounded-full bg-field px-2.5 py-1 text-xs font-semibold text-ink-2"
+                  onClick={() => setMenu({ kind: 'grip', exIdx: i })}
+                >
+                  Agarre: {ex.grip ? GRIP_LABEL[ex.grip].toLowerCase() : 'sin indicar'}
+                </button>
+              )}
 
               <div className={`${SET_GRID} mt-3 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint`}>
                 <div className="text-center">Serie</div>
@@ -357,6 +375,26 @@ export default function ActiveWorkout() {
                 {s === 0 ? 'Off' : formatClock(s)}
               </Button>
             ))}
+          </div>
+        )}
+      </Sheet>
+
+      {/* Agarre */}
+      <Sheet open={menu?.kind === 'grip'} onClose={() => setMenu(null)} title="Agarre">
+        {menu?.kind === 'grip' && menuEx && (
+          <div className="p-4">
+            <p className="mb-3 text-sm text-muted">Cada agarre lleva su propio historial, récords y progresión.</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[null, ...gripsFor(exMap.get(menuEx.exerciseId))].map((g) => (
+                <Button
+                  key={g ?? 'none'}
+                  variant={(menuEx.grip ?? null) === g ? 'primary' : 'secondary'}
+                  onClick={() => void changeGrip(menu.exIdx, g)}
+                >
+                  {g ? GRIP_LABEL[g] : 'Sin indicar'}
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </Sheet>

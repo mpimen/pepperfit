@@ -31,6 +31,10 @@ No encontré evidencia de un valor concreto, así que se muestran como notas y *
 máximo de series por músculo en una sesión ("volumen basura"), series por ejercicio, orden aislamiento/compuesto, volumen semanal alto,
 frecuencia de 1 vez por semana (con el volumen igualado el efecto parece pequeño), proporción empuje/tirón y cuádriceps/isquios.
 
+## Partes del músculo y agarres (orientativo, no puntúa)
+- **Partes del músculo** (`REGIONS` y `REGION_FOCUS` en `src/coach/muscles.ts`): cada ejercicio reparte su peso entre las partes que más trabaja (p. ej. press inclinado → pecho superior; elevaciones laterales → deltoide lateral; extensión sobre la cabeza → cabeza larga del tríceps). Se basa en biomecánica y en algunos estudios de hipertrofia regional (p. ej. Maeo et al. 2023 sobre extensiones de tríceps por encima de la cabeza); la evidencia es limitada y el reparto es aproximado. Solo se muestra como desglose y como aviso `info` cuando pecho superior, deltoide lateral o posterior tienen menos de 2 series semanales.
+- **Agarres** (`src/lib/variant.ts`): cambian qué parte trabaja más y cuánta carga mueves, así que el historial, los récords y la progresión van por ejercicio + agarre. No cambian el recuento por músculo.
+
 ## Fuentes consultadas
 
 - Schoenfeld BJ, Ogborn D, Krieger JW. Dose-response relationship between weekly resistance training volume and increases in muscle mass. *J Sports Sci* 2017.

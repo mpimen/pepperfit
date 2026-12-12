@@ -8,6 +8,7 @@ import { formatDate, formatDuration, formatRepRange, formatSet, formatVolume, wo
 import { dayKey } from '../lib/calendar'
 import { exerciseBests, workoutSetCount, workoutVolume } from '../lib/stats'
 import { isPR } from '../lib/celebrate'
+import { sameVariant, variantName } from '../lib/variant'
 import { useConfirm } from '../components/confirm'
 import { ActionList, Card, Header, Sheet, Spinner } from '../components/ui'
 
@@ -68,13 +69,13 @@ export default function WorkoutDetail() {
         </div>
 
         {workout.exercises.map((e) => {
-          const before = exerciseBests(all, e.exerciseId, workout.startedAt)
+          const before = exerciseBests(all, (x) => sameVariant(x, e), workout.startedAt)
           let n = 0
           return (
             <Card key={e.id} className="p-4">
               <div className="flex items-baseline justify-between gap-2">
                 <Link to={`/exercises/${e.exerciseId}`} className="font-semibold text-accent">
-                  {workoutExerciseName(e, exMap)}
+                  {variantName(workoutExerciseName(e, exMap), e.grip)}
                 </Link>
                 {formatRepRange(e.repsMin, e.repsMax) && <span className="shrink-0 text-xs text-faint">{formatRepRange(e.repsMin, e.repsMax)}</span>}
               </div>

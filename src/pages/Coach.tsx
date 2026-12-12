@@ -11,6 +11,7 @@ import { useExerciseMap, useFinishedWorkouts, useRoutines, useSettings } from '.
 import { incrementFor, setSetting } from '../db/repo'
 import type { Exercise, ProgressionKind, Routine, Settings, Workout } from '../db/types'
 import { formatKg } from '../lib/format'
+import { occurrenceOf, variantName } from '../lib/variant'
 
 type Tab = 'progreso' | 'plan'
 
@@ -173,20 +174,18 @@ function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
   const items = useMemo(() => {
     const out: { key: string; name: string; routine: string; p: ProgressionResult; best: number | null; trend: number | null }[] = []
     for (const r of routines) {
-      const seen = new Map<string, number>()
-      for (const re of r.exercises) {
-        const occ = seen.get(re.exerciseId) ?? 0
-        seen.set(re.exerciseId, occ + 1)
+      r.exercises.forEach((re, i) => {
+        const occ = occurrenceOf(r.exercises, i)
         const ex = exMap.get(re.exerciseId)
-        const history = progressionHistory(finished, re.exerciseId, r.id, occ)
+        const history = progressionHistory(finished, re, r.id, occ)
         const sessions = history.reference ? [] : history.sessions
         const p = computeProgression({ ...history, repRange: repRange(settings.goal, re.repsMin, re.repsMax), incrementKg: incrementFor(ex, re.exerciseId, re) })
         const scores = sessions.map(sessionScore)
         const best = scores.length ? scores[0] : null
         const old = scores[Math.min(scores.length - 1, 4)]
         const trend = scores.length >= 2 && old ? ((scores[0] - old) / old) * 100 : null
-        out.push({ key: `${r.id}-${re.id}`, name: ex?.name ?? 'Ejercicio', routine: r.name, p, best, trend })
-      }
+        out.push({ key: `${r.id}-${re.id}`, name: variantName(ex?.name ?? 'Ejercicio', re.grip), routine: r.name, p, best, trend })
+      })
     }
     return out
   }, [routines, exMap, settings.goal, finished])
@@ -256,7 +255,7 @@ function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
 
 function toBars(m: Record<TrackedMuscle, number>): WeekMuscle[] {
   return TRACKED_MUSCLES.filter((k) => m[k] > 0)
-    .map((muscle) => ({ muscle, sets: m[muscle], frequency: 0, status: 'ok' as const }))
+    .map((muscle) => ({ muscle, sets: m[muscle], frequency: 0, status: 'ok' as const, regions: [] }))
     .sort((a, b) => b.sets - a.sets)
 }
 

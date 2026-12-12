@@ -1,6 +1,7 @@
 import type { CoachHint, ProgressionKind, SetSuggestion, Workout, WorkoutSet } from '../db/types'
 import { formatKg } from '../lib/format'
 import { estimate1RM, repsAtWeight } from '../lib/stats'
+import { sameVariant, type Variant } from '../lib/variant'
 
 type WorkSet = Pick<WorkoutSet, 'weightKg' | 'reps' | 'rir'>
 
@@ -24,11 +25,13 @@ export interface ProgressionInput {
   reference?: boolean
 }
 
+type Match = (e: Variant) => boolean
+
 /** Sesiones de un ejercicio con sus series de trabajo, en el orden de `finishedDesc`. Una serie al fallo cuenta como RIR 0. */
-export function exerciseSessions(finishedDesc: Workout[], exerciseId: string, occurrence = 0): Session[] {
+export function exerciseSessions(finishedDesc: Workout[], match: Match, occurrence = 0): Session[] {
   const sessions: Session[] = []
   for (const w of finishedDesc) {
-    const blocks = w.exercises.filter((e) => e.exerciseId === exerciseId)
+    const blocks = w.exercises.filter(match)
     const ex = blocks[occurrence] ?? blocks[0]
     if (!ex) continue
     const sets = ex.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0)
@@ -42,25 +45,28 @@ export function exerciseSessions(finishedDesc: Workout[], exerciseId: string, oc
 }
 
 /**
- * Historial con el que progresar. Solo cuenta la misma rutina: en otra rutina el ejercicio puede ir en otro orden o con
- * otra fatiga, así que no se puede exigir el mismo peso. Si no hay sesiones en esta rutina (o es un entreno libre), se
- * devuelven las de cualquier entreno como simple referencia.
+ * Historial con el que progresar. Solo cuenta la misma rutina y el mismo agarre: en otra rutina el ejercicio puede ir en
+ * otro orden o con otra fatiga, así que no se puede exigir el mismo peso. Si no hay sesiones así, se devuelven las de
+ * cualquier entreno (mismo agarre o, si no, cualquiera) como simple referencia.
  */
 export function progressionHistory(
   finishedDesc: Workout[],
-  exerciseId: string,
+  variant: Variant,
   routineId: string | null,
   occurrence = 0,
 ): Pick<ProgressionInput, 'sessions' | 'reference'> {
+  const same: Match = (e) => sameVariant(e, variant)
   if (routineId) {
     const own = exerciseSessions(
       finishedDesc.filter((w) => w.routineId === routineId),
-      exerciseId,
+      same,
       occurrence,
     )
     if (own.length > 0) return { sessions: own, reference: false }
   }
-  return { sessions: exerciseSessions(finishedDesc, exerciseId, occurrence), reference: true }
+  const sessions = exerciseSessions(finishedDesc, same, occurrence)
+  if (sessions.length > 0) return { sessions, reference: true }
+  return { sessions: exerciseSessions(finishedDesc, (e) => e.exerciseId === variant.exerciseId, occurrence), reference: true }
 }
 
 /** Mejor marca de una sesión: 1RM estimado, o reps máximas si no hay carga. Si hay RIR, cuenta como reps extra posibles. */
