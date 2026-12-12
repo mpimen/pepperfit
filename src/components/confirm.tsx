@@ -10,22 +10,46 @@ export interface ConfirmOptions {
   info?: boolean
 }
 
+export interface PromptOptions extends Omit<ConfirmOptions, 'info' | 'danger'> {
+  defaultValue?: string
+  placeholder?: string
+}
+
 interface Pending {
-  opts: ConfirmOptions
-  resolve: (ok: boolean) => void
+  opts: ConfirmOptions & { input?: boolean; placeholder?: string }
+  /** texto escrito (null = cancelado); en las confirmaciones solo importa si es null */
+  resolve: (value: string | null) => void
 }
 
 /**
  * Sustituye a window.confirm/alert, poco fiables en iOS (Safari los silencia y en apps
  * instaladas a veces no aparecen). Uso: `const [ask, dialog] = useConfirm()`,
  * renderizar `{dialog}` y `if (!(await ask({ title: '…' }))) return`.
+ * El tercer elemento sustituye a window.prompt: `const name = await askText({ title: '…' })` (null = cancelado).
  */
-export function useConfirm(): readonly [(opts: ConfirmOptions) => Promise<boolean>, ReactNode] {
+export function useConfirm(): readonly [
+  (opts: ConfirmOptions) => Promise<boolean>,
+  ReactNode,
+  (opts: PromptOptions) => Promise<string | null>,
+] {
   const [pending, setPending] = useState<Pending | null>(null)
-  const ask = useCallback((opts: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ opts, resolve })), [])
+  const [text, setText] = useState('')
+  const ask = useCallback(
+    (opts: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ opts, resolve: (v) => resolve(v !== null) })),
+    [],
+  )
+  const askText = useCallback(
+    ({ defaultValue = '', ...opts }: PromptOptions) =>
+      new Promise<string | null>((resolve) => {
+        setText(defaultValue)
+        setPending({ opts: { ...opts, input: true }, resolve })
+      }),
+    [],
+  )
 
   const close = (ok: boolean) => {
-    pending?.resolve(ok)
+    if (ok && pending?.opts.input && !text.trim()) return
+    pending?.resolve(ok ? text.trim() : null)
     setPending(null)
   }
 
@@ -42,6 +66,24 @@ export function useConfirm(): readonly [(opts: ConfirmOptions) => Promise<boolea
           <h2 className="text-lg font-bold tracking-tight">{pending.opts.title}</h2>
           {pending.opts.message && <p className="mt-1 text-sm text-muted">{pending.opts.message}</p>}
         </div>
+        {pending.opts.input && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              close(true)
+            }}
+          >
+            <input
+              autoFocus
+              aria-label={pending.opts.title}
+              className="w-full rounded-xl bg-field px-3 py-3 text-[16px] outline-none ring-accent/40 focus:ring-2"
+              value={text}
+              placeholder={pending.opts.placeholder}
+              enterKeyHint="done"
+              onChange={(e) => setText(e.target.value)}
+            />
+          </form>
+        )}
         <div className="flex gap-2">
           {!pending.opts.info && (
             <Button variant="secondary" className="flex-1" onClick={() => close(false)}>
@@ -51,6 +93,7 @@ export function useConfirm(): readonly [(opts: ConfirmOptions) => Promise<boolea
           <Button
             variant={pending.opts.danger ? 'danger' : 'primary'}
             className="flex-1"
+            disabled={pending.opts.input && !text.trim()}
             onClick={() => close(true)}
           >
             {pending.opts.confirmLabel ?? (pending.opts.info ? 'Entendido' : 'Aceptar')}
@@ -60,5 +103,5 @@ export function useConfirm(): readonly [(opts: ConfirmOptions) => Promise<boolea
     </div>
   )
 
-  return [ask, dialog] as const
+  return [ask, dialog, askText] as const
 }

@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db } from '../db/schema'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { createRoutineFromWorkout, deleteWorkout } from '../db/repo'
-import { formatDate, formatDuration, formatSet, formatVolume } from '../lib/format'
+import { formatDate, formatDuration, formatRepRange, formatSet, formatVolume, workoutExerciseName } from '../lib/format'
+import { dayKey } from '../lib/calendar'
 import { exerciseBests, workoutSetCount, workoutVolume } from '../lib/stats'
 import { isPR } from '../lib/celebrate'
 import { useConfirm } from '../components/confirm'
@@ -19,7 +20,7 @@ export default function WorkoutDetail() {
   const all = useFinishedWorkouts()
   const exMap = useExerciseMap()
   const [menu, setMenu] = useState(false)
-  const [ask, dialog] = useConfirm()
+  const [ask, dialog, askText] = useConfirm()
 
   if (workout === undefined || !all || !exMap) return <Spinner />
   if (!workout) {
@@ -37,7 +38,7 @@ export default function WorkoutDetail() {
       <Header
         title={workout.name}
         left={
-          <button className="text-muted" onClick={() => navigate('/history')}>
+          <button className="text-muted" onClick={() => navigate(historyDayUrl(workout.startedAt))}>
             ‹ Historial
           </button>
         }
@@ -71,9 +72,12 @@ export default function WorkoutDetail() {
           let n = 0
           return (
             <Card key={e.id} className="p-4">
-              <Link to={`/exercises/${e.exerciseId}`} className="font-semibold text-accent">
-                {exMap.get(e.exerciseId)?.name ?? 'Ejercicio borrado'}
-              </Link>
+              <div className="flex items-baseline justify-between gap-2">
+                <Link to={`/exercises/${e.exerciseId}`} className="font-semibold text-accent">
+                  {workoutExerciseName(e, exMap)}
+                </Link>
+                {formatRepRange(e.repsMin, e.repsMax) && <span className="shrink-0 text-xs text-faint">{formatRepRange(e.repsMin, e.repsMax)}</span>}
+              </div>
               {e.notes && <p className="mt-1 text-sm text-muted">{e.notes}</p>}
               <ul className="mt-2 space-y-1 text-sm">
                 {e.sets.map((s) => {
@@ -99,10 +103,10 @@ export default function WorkoutDetail() {
             {
               label: 'Guardar como rutina nueva',
               onClick: async () => {
-                const name = prompt('Nombre de la rutina', workout.name)
+                setMenu(false)
+                const name = await askText({ title: 'Guardar como rutina nueva', defaultValue: workout.name, placeholder: 'Nombre de la rutina', confirmLabel: 'Guardar rutina' })
                 if (!name) return
                 await createRoutineFromWorkout(workout, name)
-                setMenu(false)
                 navigate('/')
               },
             },
@@ -112,7 +116,7 @@ export default function WorkoutDetail() {
               onClick: async () => {
                 if (!(await ask({ title: '¿Borrar este entreno?', message: 'Se quitará del historial.', confirmLabel: 'Borrar', danger: true }))) return
                 await deleteWorkout(workout.id)
-                navigate('/history', { replace: true })
+                navigate(historyDayUrl(workout.startedAt), { replace: true })
               },
             },
           ]}
@@ -120,4 +124,10 @@ export default function WorkoutDetail() {
       </Sheet>
     </>
   )
+}
+
+/** Historial abierto en el mes y el día del entreno. */
+function historyDayUrl(ts: number): string {
+  const d = dayKey(ts)
+  return `/history?m=${d.slice(0, 7)}&d=${d}`
 }
