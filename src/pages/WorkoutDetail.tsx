@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db } from '../db/schema'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
-import { createRoutineFromWorkout, deleteWorkout } from '../db/repo'
+import { createRoutineFromWorkout, deleteWorkout, saveWorkout } from '../db/repo'
+import type { Workout } from '../db/types'
+import { NumInput } from '../components/SetRow'
+import { editSet, removeSet } from '../lib/workout-edit'
 import { formatDate, formatDuration, formatRepRange, formatSet, formatVolume, workoutExerciseName } from '../lib/format'
 import { dayKey } from '../lib/calendar'
 import { exerciseBests, workoutSetCount, workoutVolume } from '../lib/stats'
@@ -21,6 +24,8 @@ export default function WorkoutDetail() {
   const all = useFinishedWorkouts()
   const exMap = useExerciseMap()
   const [menu, setMenu] = useState(false)
+  // al editar se trabaja sobre una copia que se guarda en cada cambio (como el entreno en curso: sin debounce)
+  const [draft, setDraft] = useState<Workout | null>(null)
   const [ask, dialog, askText] = useConfirm()
 
   if (workout === undefined || !all || !exMap) return <Spinner />
@@ -31,6 +36,12 @@ export default function WorkoutDetail() {
         <p className="p-6 text-center text-faint">Este entreno ya no existe.</p>
       </>
     )
+  }
+
+  const shown = draft ?? workout
+  const change = (next: Workout) => {
+    setDraft(next)
+    void saveWorkout(next)
   }
 
   return (
@@ -44,9 +55,15 @@ export default function WorkoutDetail() {
           </button>
         }
         right={
-          <button className="px-2 text-xl text-muted" onClick={() => setMenu(true)} aria-label="Opciones">
-            ⋯
-          </button>
+          draft ? (
+            <button className="px-2 font-semibold text-accent" onClick={() => setDraft(null)}>
+              Listo
+            </button>
+          ) : (
+            <button className="px-2 text-xl text-muted" onClick={() => setMenu(true)} aria-label="Opciones">
+              ⋯
+            </button>
+          )
         }
       />
       <div className="space-y-4 p-4">
@@ -68,7 +85,9 @@ export default function WorkoutDetail() {
           </div>
         </div>
 
-        {workout.exercises.map((e) => {
+        {draft && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Corrige kg y reps; se guarda al momento y recalcula tus récords y la progresión.</p>}
+
+        {shown.exercises.map((e) => {
           const before = exerciseBests(all, (x) => sameVariant(x, e), workout.startedAt)
           let n = 0
           return (
@@ -87,8 +106,27 @@ export default function WorkoutDetail() {
                   return (
                     <li key={s.id} className="flex items-center gap-3">
                       <span className="w-5 text-center font-semibold text-faint">{TYPE_SHORT[s.type] || n}</span>
-                      <span className="flex-1">{formatSet(s)}</span>
-                      {pr && <span className="text-xs text-amber-600">🏆 PR</span>}
+                      {draft ? (
+                        <>
+                          <div className="flex flex-1 items-center gap-2">
+                            <div className="w-20">
+                              <NumInput value={s.weightKg} placeholder="kg" decimal done={false} onChange={(v) => change(editSet(draft, e.id, s.id, { weightKg: v }))} />
+                            </div>
+                            <span className="text-faint">×</span>
+                            <div className="w-16">
+                              <NumInput value={s.reps} placeholder="reps" done={false} onChange={(v) => change(editSet(draft, e.id, s.id, { reps: v }))} />
+                            </div>
+                          </div>
+                          <button className="px-2 text-red-600" aria-label="Borrar serie" onClick={() => change(removeSet(draft, e.id, s.id))}>
+                            ✕
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="flex-1">{formatSet(s)}</span>
+                          {pr && <span className="text-xs text-amber-600">🏆 PR</span>}
+                        </>
+                      )}
                     </li>
                   )
                 })}
@@ -101,6 +139,7 @@ export default function WorkoutDetail() {
       <Sheet open={menu} onClose={() => setMenu(false)} title="Opciones">
         <ActionList
           actions={[
+            { label: 'Editar entreno', onClick: () => (setDraft(workout), setMenu(false)) },
             {
               label: 'Guardar como rutina nueva',
               onClick: async () => {

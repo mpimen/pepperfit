@@ -3,7 +3,7 @@ import type { WorkoutSet } from '../db/types'
 import { formatKg, formatSet, parseNumber } from '../lib/format'
 
 /** Input numérico que conserva lo que escribes ("82," mientras tecleas) y solo sube el valor parseado. */
-function NumInput({
+export function NumInput({
   value,
   placeholder,
   onChange,
