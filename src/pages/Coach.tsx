@@ -4,9 +4,10 @@ import { GOALS, repRange } from '../coach/goals'
 import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
 import { computeProgression, KIND_LABEL, progressionHistory, type ProgressionResult } from '../coach/progression'
 import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
-import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type WeekMuscle, type WeekRating } from '../coach/rating'
+import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, loggedRegionSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type RegionSets, type WeekMuscle, type WeekRating } from '../coach/rating'
+import { MuscleHistorySheet } from '../components/MuscleHistory'
 import { weekStart } from '../lib/calendar'
-import { weekProgress } from '../coach/week'
+import { weekPlanFor, weekProgress, type WeekPlan } from '../coach/week'
 import { ProgressRings } from '../components/ProgressRings'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
@@ -16,7 +17,7 @@ import { Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 import { useExerciseMap, useFinishedWorkouts, useRoutines, useSettings } from '../db/hooks'
 import { incrementFor, setSetting } from '../db/repo'
 import type { Exercise, ProgressionKind, Routine, Settings, Workout } from '../db/types'
-import { formatKg } from '../lib/format'
+import { formatKg, formatShortDate } from '../lib/format'
 import { occurrenceOf, sameVariant, variantName, type Variant } from '../lib/variant'
 import { sessionPoints } from '../lib/stats'
 
@@ -40,19 +41,22 @@ export default function Coach() {
     () => (routines && exMap && settings && finished ? progressEntries({ routines, exMap, settings, finished }) : []),
     [routines, exMap, settings, finished],
   )
+  const [now] = useState(() => Date.now())
+  const plan = useMemo(() => (routines && settings && finished ? weekPlanFor(settings.weekPlan, routines, finished, now) : null), [routines, settings, finished, now])
   const week = useMemo(
-    () => (routines && exMap && settings ? rateWeek(settings.weekPlan, routines, exMap, settings.goal) : null),
-    [routines, exMap, settings],
+    () => (routines && exMap && settings && plan ? rateWeek(plan.items, routines, exMap, settings.goal) : null),
+    [routines, exMap, settings, plan],
   )
 
-  const [now] = useState(() => Date.now())
   const thisWeek = weekStart(now)
   const lastWeekStart = weekStart(thisWeek - 1)
   const done = useMemo(() => (finished && exMap ? loggedMuscleSets(finished, exMap, thisWeek, Infinity) : null), [finished, exMap, thisWeek])
   const lastWeek = useMemo(() => (finished && exMap ? loggedMuscleSets(finished, exMap, lastWeekStart, thisWeek) : null), [finished, exMap, lastWeekStart, thisWeek])
+  const doneRegions = useMemo(() => (finished && exMap ? loggedRegionSets(finished, exMap, thisWeek, Infinity) : null), [finished, exMap, thisWeek])
+  const [chart, setChart] = useState<TrackedMuscle | null>(null)
 
-  if (!routines || !exMap || !settings || !finished || !week || !done || !lastWeek) return <Spinner />
-  const ctx: Ctx = { routines, exMap, settings, finished, entries, week, setTab, done, lastWeek, thisWeek }
+  if (!routines || !exMap || !settings || !finished || !week || !done || !lastWeek || !plan || !doneRegions) return <Spinner />
+  const ctx: Ctx = { routines, exMap, settings, finished, entries, week, setTab, done, lastWeek, thisWeek, plan, doneRegions, showChart: setChart }
 
   return (
     <>
@@ -90,6 +94,7 @@ export default function Coach() {
           <RoutinesTab {...ctx} />
         </>
       )}
+      <MuscleHistorySheet muscle={chart} onClose={() => setChart(null)} finished={finished} exMap={exMap} range={week.range} now={now} />
     </>
   )
 }
@@ -107,6 +112,9 @@ interface Ctx {
   lastWeek: MuscleSets
   /** lunes de esta semana */
   thisWeek: number
+  plan: WeekPlan
+  doneRegions: RegionSets
+  showChart: (m: TrackedMuscle) => void
 }
 
 /** Un ejercicio (con agarre) de una rutina y lo que toca en la próxima sesión. */
@@ -139,12 +147,12 @@ function progressEntries({ routines, exMap, settings, finished }: Pick<Ctx, 'rou
 
 const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-warn-fill', bad: 'bg-bad' }
 
-function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek, thisWeek, routines }: Ctx) {
+function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek, thisWeek, routines, plan, doneRegions, showChart }: Ctx) {
   const steps = nextSteps(entries, week, 3, lastWeek)
   const [selected, setSelected] = useState<TrackedMuscle | null>(null)
   const sex = settings.sex ?? 'hombre'
   const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
-  const wp = weekProgress(finished, routines, settings.weekPlan, thisWeek)
+  const wp = weekProgress(finished, routines, plan.items, thisWeek)
   return (
     <div className="space-y-4 px-4 pb-6 pt-1">
       <Card className="p-4">
@@ -216,7 +224,7 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
         <BodyMap muscles={week.muscles} sex={sex} selected={selected} onSelect={(m) => setSelected(selected === m ? null : m)} />
         <Legend />
         <div className="mt-3 min-h-[5.5rem] rounded-xl bg-field p-3" aria-live="polite">
-          {sel ? <MuscleDetail m={sel} range={week.range} done={done[sel.muscle]} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
+          {sel ? <MuscleDetail m={sel} range={week.range} done={done[sel.muscle]} doneRegions={doneRegions} onChart={() => showChart(sel.muscle)} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
         </div>
       </Card>
     </div>
@@ -245,7 +253,7 @@ function Legend() {
   )
 }
 
-function MuscleDetail({ m, range, done }: { m: WeekMuscle; range: [number, number]; done: number }) {
+function MuscleDetail({ m, range, done, doneRegions, onChart }: { m: WeekMuscle; range: [number, number]; done: number; doneRegions: RegionSets; onChart: () => void }) {
   const [why, setWhy] = useState(false)
   const major = m.level !== 'info'
   return (
@@ -265,8 +273,13 @@ function MuscleDetail({ m, range, done }: { m: WeekMuscle; range: [number, numbe
         {m.sets > 0 ? ` de ${formatSets(m.sets)} planificadas` : ''}.
       </p>
       {m.sets > 0 && m.regions.length > 0 && (
-        <p className="mt-1 text-xs text-muted">{m.regions.map((r) => `${r.region} ${formatSets(r.sets)}`).join(' · ')}</p>
+        <p className="mt-1 text-xs text-muted">
+          {m.regions.map((r) => `${r.region} ${formatSets(doneRegions[r.region] ?? 0)}/${formatSets(r.sets)}`).join(' · ')} (hecho/planificado)
+        </p>
       )}
+      <button className="mt-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent" onClick={onChart}>
+        Ver últimas semanas ›
+      </button>
       {major && m.level !== 'good' && ADVICE[m.muscle] && <p className="mt-1 text-sm text-muted">{ADVICE[m.muscle]}</p>}
       {major ? (
         <>
@@ -286,9 +299,9 @@ function MuscleDetail({ m, range, done }: { m: WeekMuscle; range: [number, numbe
   )
 }
 
-function WeekTab({ routines, settings, week, done }: Ctx) {
-  const plan = effectivePlan(settings.weekPlan, routines)
-  const times = (id: string) => (settings.weekPlan.length ? (settings.weekPlan.find((p) => p.routineId === id)?.timesPerWeek ?? 0) : (plan.find((p) => p.routineId === id)?.timesPerWeek ?? 0))
+function WeekTab({ routines, week, done, plan, doneRegions, showChart }: Ctx) {
+  const effective = effectivePlan(plan.items, routines)
+  const times = (id: string) => effective.find((p) => p.routineId === id)?.timesPerWeek ?? 0
   const setTimes = (id: string, n: number) => {
     const next = routines.map((r) => ({ routineId: r.id, timesPerWeek: r.id === id ? n : times(r.id) }))
     void setSetting('weekPlan', next)
@@ -309,7 +322,7 @@ function WeekTab({ routines, settings, week, done }: Ctx) {
       <Card className="p-4">
         <h3 className="font-bold">Series semanales por músculo</h3>
         <p className="mb-3 text-xs text-muted">Gris: planificadas en tus rutinas. Rojo: hechas esta semana. El calentamiento no cuenta.</p>
-        <MuscleBars muscles={week.muscles} range={week.range} done={done} />
+        <MuscleBars muscles={week.muscles} range={week.range} done={done} doneRegions={doneRegions} onSelect={showChart} />
       </Card>
 
       <Card className="p-4">
@@ -319,7 +332,13 @@ function WeekTab({ routines, settings, week, done }: Ctx) {
 
       <Card className="p-4">
         <h3 className="font-bold">Tu plan semanal</h3>
-        <p className="mb-3 text-sm text-muted">¿Cuántas veces haces cada rutina por semana?</p>
+        <p className="mb-3 text-sm text-muted">
+          {plan.source === 'reference'
+            ? `Copiado de tu semana del ${formatShortDate(plan.referenceFrom!)} (lo que hiciste). Cámbialo si no es lo habitual.`
+            : plan.source === 'default'
+              ? 'Aún no hay semana anterior: cuenta cada rutina una vez. ¿Cuántas veces haces cada una?'
+              : '¿Cuántas veces haces cada rutina por semana?'}
+        </p>
         <ul className="divide-y divide-line">
           {routines.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2">

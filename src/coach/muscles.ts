@@ -1,4 +1,4 @@
-import type { Equipment, Exercise, MuscleGroup } from '../db/types'
+import type { Equipment, Exercise, Grip, MuscleGroup } from '../db/types'
 
 /** Músculos que se evalúan en el reparto (sin "Cuerpo completo" ni "Cardio"). */
 export const TRACKED_MUSCLES = [
@@ -137,6 +137,7 @@ export const REGIONS = {
   Pecho: ['Pecho superior', 'Pecho medio', 'Pecho inferior'],
   Espalda: ['Dorsal', 'Espalda alta', 'Lumbar'],
   Hombros: ['Deltoide anterior', 'Deltoide lateral', 'Deltoide posterior'],
+  Bíceps: ['Bíceps cabeza larga', 'Bíceps cabeza corta', 'Braquial'],
   Tríceps: ['Tríceps cabeza larga', 'Tríceps cabezas lateral y medial'],
   Cuádriceps: ['Recto femoral', 'Vastos'],
   Glúteos: ['Glúteo mayor', 'Glúteo medio'],
@@ -200,6 +201,11 @@ export const REGION_FOCUS: Record<string, Region[]> = {
   'face-pull': ['Deltoide posterior', 'Espalda alta'],
   'upright-row': ['Deltoide lateral', 'Espalda alta'],
 
+  'hammer-curl': ['Braquial'],
+  'incline-db-curl': ['Bíceps cabeza larga'],
+  'preacher-curl': ['Bíceps cabeza corta'],
+  'machine-biceps-curl': ['Bíceps cabeza corta'],
+
   'overhead-triceps-ext': ['Tríceps cabeza larga'],
   'skull-crusher': ['Tríceps cabeza larga'],
   'triceps-pushdown': ['Tríceps cabezas lateral y medial'],
@@ -238,11 +244,66 @@ export const REGION_FOCUS: Record<string, Region[]> = {
   'rotary-torso': ['Oblicuos'],
 }
 
+const PULL_GRIPS: Partial<Record<Grip, Region[]>> = {
+  abierto: ['Espalda alta', 'Dorsal', 'Deltoide posterior'],
+  prono: ['Espalda alta', 'Dorsal', 'Deltoide posterior'],
+  cerrado: ['Dorsal'],
+  neutro: ['Dorsal'],
+  supino: ['Dorsal', 'Bíceps cabeza corta'],
+}
+const PRESS_GRIPS: Partial<Record<Grip, Region[]>> = {
+  abierto: ['Pecho medio', 'Pecho inferior'],
+  cerrado: ['Pecho medio', 'Deltoide anterior', 'Tríceps cabezas lateral y medial'],
+}
+const CURL_GRIPS: Partial<Record<Grip, Region[]>> = {
+  abierto: ['Bíceps cabeza corta'],
+  cerrado: ['Bíceps cabeza larga'],
+  supino: ['Bíceps cabeza larga', 'Bíceps cabeza corta'],
+  neutro: ['Braquial'],
+  cuerda: ['Braquial'],
+  prono: ['Braquial'],
+}
+
+/**
+ * Cómo cambia el agarre las partes trabajadas. Solo sustituye las partes de los músculos que nombra; el resto sigue
+ * con `REGION_FOCUS`. Orientativo (biomecánica y EMG, ver docs/coach-evidence.md): no puntúa.
+ */
+export const GRIP_REGION_FOCUS: Record<string, Partial<Record<Grip, Region[]>>> = {
+  'lat-pulldown': PULL_GRIPS,
+  'diverging-lat-pulldown': PULL_GRIPS,
+  'pull-up': PULL_GRIPS,
+  'assisted-pull-up': PULL_GRIPS,
+  'barbell-row': PULL_GRIPS,
+  'seated-cable-row': PULL_GRIPS,
+  'machine-row': PULL_GRIPS,
+  't-bar-row': PULL_GRIPS,
+  't-bar-row-machine': PULL_GRIPS,
+  'db-row': PULL_GRIPS,
+  'bench-press': PRESS_GRIPS,
+  'incline-bench-press': { ...PRESS_GRIPS, abierto: ['Pecho superior'], cerrado: ['Pecho superior', 'Deltoide anterior', 'Tríceps cabezas lateral y medial'] },
+  'multi-press': PRESS_GRIPS,
+  'barbell-curl': CURL_GRIPS,
+  'ez-curl': CURL_GRIPS,
+  'cable-curl': CURL_GRIPS,
+  'preacher-curl': { ...CURL_GRIPS, supino: ['Bíceps cabeza corta'] },
+}
+
+const regionMuscle = (r: Region) => (Object.entries(REGIONS) as [TrackedMuscle, readonly Region[]][]).find(([, rs]) => rs.includes(r))![0]
+
+/** Partes en las que se centra un ejercicio con un agarre (las del agarre mandan en los músculos que nombran). */
+export function regionFocus(exerciseId: string, grip?: Grip | null): Region[] {
+  const base = REGION_FOCUS[exerciseId] ?? []
+  const byGrip = grip ? GRIP_REGION_FOCUS[exerciseId]?.[grip] : undefined
+  if (!byGrip) return base
+  const touched = new Set(byGrip.map(regionMuscle))
+  return [...base.filter((r) => !touched.has(regionMuscle(r))), ...byGrip]
+}
+
 export type RegionWeights = Partial<Record<Region, number>>
 
 /** Peso de cada parte de músculo en un ejercicio (la suma por músculo = su peso en el perfil). */
-export function exerciseRegions(ex: Pick<Exercise, 'id' | 'muscleGroup'> | undefined, exerciseId: string): RegionWeights {
-  const focus = REGION_FOCUS[exerciseId] ?? []
+export function exerciseRegions(ex: Pick<Exercise, 'id' | 'muscleGroup'> | undefined, exerciseId: string, grip?: Grip | null): RegionWeights {
+  const focus = regionFocus(exerciseId, grip)
   const out: RegionWeights = {}
   for (const [muscle, weight] of Object.entries(exerciseProfile(ex, exerciseId).muscles) as [TrackedMuscle, number][]) {
     const all: readonly Region[] = (REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []

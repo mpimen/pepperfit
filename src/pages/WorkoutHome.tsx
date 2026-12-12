@@ -8,7 +8,7 @@ import { uid } from '../lib/id'
 import { useConfirm } from '../components/confirm'
 import { ActionList, Button, Card, Empty, Header, IronCard, Sheet, Spinner } from '../components/ui'
 import { ProgressRings } from '../components/ProgressRings'
-import { nextRoutine, weekProgress } from '../coach/week'
+import { nextRoutine, weekPlanFor, weekProgress } from '../coach/week'
 import { agoLabel } from '../lib/format'
 
 export default function WorkoutHome() {
@@ -23,8 +23,9 @@ export default function WorkoutHome() {
   const [blocked, setBlocked] = useState(false)
   const [ask, dialog] = useConfirm()
   const [now] = useState(() => Date.now())
-  const next = routines && finished && settings ? nextRoutine(routines, settings.weekPlan, finished, now) : null
-  const week = routines && finished && settings ? weekProgress(finished, routines, settings.weekPlan, now) : null
+  const plan = routines && finished && settings ? weekPlanFor(settings.weekPlan, routines, finished, now).items : null
+  const next = routines && finished && plan ? nextRoutine(routines, plan, finished, now) : null
+  const week = routines && finished && plan ? weekProgress(finished, routines, plan, now) : null
 
   async function start(routineId?: string) {
     if (active) {
@@ -48,15 +49,24 @@ export default function WorkoutHome() {
         )}
         {next && (
           <IronCard className="p-5 pl-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-iron-ink/60">Hoy toca</div>
-            <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-[-0.02em]">{next.routine.name || 'Sin nombre'}</h2>
+            <div className="text-xs font-semibold uppercase tracking-wider text-iron-ink/60">{next.trainedToday ? 'Hoy ya has entrenado ✓' : 'Hoy toca'}</div>
+            <h2 className={`mt-1 font-extrabold leading-tight tracking-[-0.02em] ${next.trainedToday ? 'text-xl' : 'text-[28px]'}`}>
+              {next.trainedToday && <span className="font-semibold text-iron-ink/70">Próximo: </span>}
+              {next.routine.name || 'Sin nombre'}
+            </h2>
             <p className="mt-0.5 text-sm text-iron-ink/70">
               {next.routine.exercises.length} ejercicios · {next.routine.exercises.reduce((n, e) => n + e.sets, 0)} series
               {next.lastAt !== null && ` · ${agoLabel(next.lastAt, now)}`}
             </p>
-            <Button className="mt-4 w-full" onClick={() => start(next.routine.id)}>
-              ▶ Empezar
-            </Button>
+            {next.trainedToday ? (
+              <button className="mt-4 w-full rounded-xl bg-iron-2 px-4 py-3 text-[15px] font-bold text-iron-ink ring-1 ring-white/10 active:scale-[0.98]" onClick={() => start(next.routine.id)}>
+                Empezar igualmente
+              </button>
+            ) : (
+              <Button className="mt-4 w-full" onClick={() => start(next.routine.id)}>
+                ▶ Empezar
+              </Button>
+            )}
           </IronCard>
         )}
 

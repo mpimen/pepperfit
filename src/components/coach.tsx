@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Finding, Verdict } from '../coach/rating'
 import { formatSets, verdictTone } from '../coach/rating'
-import type { WeekMuscle } from '../coach/rating'
+import type { RegionSets, WeekMuscle } from '../coach/rating'
 
 const TONE = {
   good: { ring: 'stroke-done', text: 'text-good', bg: 'bg-done-soft' },
@@ -140,12 +140,18 @@ export function MuscleBars({
   range,
   unit = 'series/sem',
   done,
+  doneRegions,
+  onSelect,
 }: {
   muscles: WeekMuscle[]
   range?: [number, number]
   unit?: string
   /** series hechas esta semana: se dibujan debajo de lo planificado */
   done?: Partial<Record<WeekMuscle['muscle'], number>>
+  /** series hechas esta semana por parte del músculo (según ejercicio y agarre) */
+  doneRegions?: RegionSets
+  /** al tocar un músculo (p. ej. para ver su gráfica) */
+  onSelect?: (m: WeekMuscle['muscle']) => void
 }) {
   const max = Math.max(range ? range[1] * 1.3 : 0, ...muscles.map((m) => Math.max(m.sets, done?.[m.muscle] ?? 0)), 1)
   const pct = (n: number) => `${(n / max) * 100}%`
@@ -155,10 +161,15 @@ export function MuscleBars({
         {muscles.map((m) => (
           <div
             key={m.muscle}
-            className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2"
+            className={`grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 ${onSelect ? 'cursor-pointer rounded-lg active:bg-field' : ''}`}
+            onClick={onSelect && (() => onSelect(m.muscle))}
+            role={onSelect ? 'button' : undefined}
             title={`${m.muscle}: ${formatSets(m.sets)} ${unit}${m.frequency ? ` · ${m.frequency}×/semana` : ''}`}
           >
-            <span className="truncate text-sm font-medium text-ink-2">{m.muscle}</span>
+            <span className="truncate text-sm font-medium text-ink-2">
+              {m.muscle}
+              {onSelect && <span className="ml-1 text-faint">›</span>}
+            </span>
             <div className="relative h-3.5 rounded-full bg-field">
               {range && <div className="absolute inset-y-0 rounded-sm bg-done/15" style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }} />}
               <div className="absolute inset-y-0 left-0 rounded-full bg-muted" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0 }} />
@@ -176,7 +187,9 @@ export function MuscleBars({
             </span>
             {m.sets > 0 && m.regions.length > 0 && (
               <p className="col-start-2 col-end-4 -mt-1.5 text-[11px] leading-snug text-faint">
-                {m.regions.map((r) => `${r.region.replace(/^(Pecho|Deltoide|Tríceps|Glúteo) /, '')} ${formatSets(r.sets)}`).join(' · ')}
+                {m.regions
+                  .map((r) => `${r.region.replace(/^(Pecho|Deltoide|Tríceps|Bíceps|Glúteo) /, '')} ${doneRegions ? `${formatSets(doneRegions[r.region] ?? 0)}/` : ''}${formatSets(r.sets)}`)
+                  .join(' · ')}
               </p>
             )}
           </div>
@@ -191,7 +204,7 @@ export function MuscleBars({
       {done && (
         <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
           <span className="inline-block h-1 w-5 rounded-full bg-accent" />
-          Hecho esta semana (desde el lunes).
+          Hecho esta semana (desde el lunes).{doneRegions && ' En las partes: hecho/planificado.'}{onSelect && ' Toca un músculo para ver sus semanas.'}
         </p>
       )}
     </div>

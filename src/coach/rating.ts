@@ -1,3 +1,4 @@
+import { weekStart } from '../lib/calendar'
 import type { Exercise, Goal, Routine, WeekPlanItem, Workout } from '../db/types'
 import { GOALS } from './goals'
 import { MAJOR_MUSCLES, REGIONS, TRACKED_MUSCLES, exerciseProfile, exerciseRegions, type Region, type TrackedMuscle } from './muscles'
@@ -74,6 +75,49 @@ export function loggedMuscleSets(finished: Workout[], exMap: Map<string, Exercis
   }
   for (const k of TRACKED_MUSCLES) m[k] = round1(m[k])
   return m
+}
+
+export type RegionSets = Partial<Record<Region, number>>
+
+/** Como `loggedMuscleSets`, por parte del músculo y teniendo en cuenta el agarre de cada ejercicio. */
+export function loggedRegionSets(finished: Workout[], exMap: Map<string, Exercise>, from: number, to: number): RegionSets {
+  const out: RegionSets = {}
+  for (const w of finished) {
+    if (w.startedAt < from || w.startedAt >= to) continue
+    for (const e of w.exercises) {
+      const n = e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0).length
+      if (!n) continue
+      for (const [r, weight] of Object.entries(exerciseRegions(exMap.get(e.exerciseId), e.exerciseId, e.grip)) as [Region, number][]) out[r] = (out[r] ?? 0) + weight * n
+    }
+  }
+  for (const r of Object.keys(out) as Region[]) out[r] = round1(out[r]!)
+  return out
+}
+
+export interface MuscleWeek {
+  /** lunes de la semana */
+  from: number
+  sets: number
+  regions: RegionSets
+}
+
+/** Series hechas de un músculo en las últimas `weeks` semanas (la actual incluida, la última), con su reparto por partes. */
+export function weeklyMuscleHistory(finished: Workout[], exMap: Map<string, Exercise>, muscle: TrackedMuscle, weeks: number, now: number): MuscleWeek[] {
+  const parts: readonly Region[] = (REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []
+  const out: MuscleWeek[] = []
+  let from = weekStart(now)
+  let to = Infinity
+  for (let i = 0; i < weeks; i++) {
+    const regions = loggedRegionSets(finished, exMap, from, to)
+    out.unshift({
+      from,
+      sets: loggedMuscleSets(finished, exMap, from, to)[muscle],
+      regions: Object.fromEntries(parts.filter((r) => regions[r]).map((r) => [r, regions[r]])),
+    })
+    to = from
+    from = weekStart(from - 1)
+  }
+  return out
 }
 
 export interface RoutineRating {
@@ -290,7 +334,7 @@ const REGION_ADVICE: Partial<Record<Region, string>> = {
 export function routineRegionSets(routine: Routine, exMap: Map<string, Exercise>): Partial<Record<Region, number>> {
   const out: Partial<Record<Region, number>> = {}
   for (const re of routine.exercises) {
-    for (const [region, w] of Object.entries(exerciseRegions(exMap.get(re.exerciseId), re.exerciseId)) as [Region, number][])
+    for (const [region, w] of Object.entries(exerciseRegions(exMap.get(re.exerciseId), re.exerciseId, re.grip)) as [Region, number][])
       out[region] = (out[region] ?? 0) + w * re.sets
   }
   return out

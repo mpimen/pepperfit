@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine, Workout } from '../db/types'
-import { nextRoutine, weekProgress } from './week'
+import { nextRoutine, weekPlanFor, weekProgress } from './week'
 
 const day = (d: number) => new Date(2026, 11, d, 18).getTime()
 const now = day(12) // sábado 12 dic 2026; la semana empieza el lunes 7
@@ -18,7 +18,7 @@ const workout = (routineId: string, d: number): Workout => ({
 })
 
 describe('semana', () => {
-  const routines = [routine('A', 4), routine('B', 3)]
+  const routines = [routine('A', 4), routine('B', 3), routine('C', 2)]
   const plan = [{ routineId: 'A', timesPerWeek: 2 }, { routineId: 'B', timesPerWeek: 1 }]
 
   it('cuenta lo hecho desde el lunes sin calentamiento frente a lo planificado', () => {
@@ -26,19 +26,45 @@ describe('semana', () => {
     expect(p).toMatchObject({ workouts: 1, sessions: 3, doneSets: 1, plannedSets: 11 })
   })
 
-  it('toca la rutina a la que más sesiones le faltan esta semana', () => {
-    expect(nextRoutine(routines, plan, [workout('B', 3)], now)?.routine.id).toBe('A') // A: faltan 2, B: 1
-    expect(nextRoutine(routines, plan, [workout('A', 8), workout('A', 10)], now)?.routine.id).toBe('B')
-  })
-
-  it('a igualdad, la que hace más tiempo que no haces', () => {
+  it('sin semana de referencia: la del plan a la que más sesiones le faltan; a igualdad, la que hace más tiempo', () => {
+    expect(nextRoutine(routines, plan, [workout('B', 8)], now)?.routine.id).toBe('A') // A: faltan 2, B: 0
     const p1 = [{ routineId: 'A', timesPerWeek: 1 }, { routineId: 'B', timesPerWeek: 1 }]
-    const r = nextRoutine(routines, p1, [workout('A', 3), workout('B', 5)], now)
-    expect(r?.routine.id).toBe('A')
-    expect(r?.lastAt).toBe(day(3))
+    expect(nextRoutine(routines, p1, [workout('A', 7), workout('B', 8)], now)?.routine.id).toBe('A')
   })
-
   it('sin rutinas con ejercicios no propone nada', () => {
     expect(nextRoutine([{ ...routine('A'), exercises: [] }], [], [], now)).toBeNull()
+  })
+})
+
+describe('semana de referencia', () => {
+  const routines = [routine('Torso'), routine('Pierna'), routine('Brazo')]
+  // semana pasada (30 nov – 6 dic; el día 0 = 30 nov): Torso → Pierna → Brazo → Torso
+  const last = [workout('Torso', 0), workout('Pierna', 1), workout('Brazo', 3), workout('Torso', 5)]
+
+  it('sigue el orden de la semana pasada', () => {
+    expect(nextRoutine(routines, [], [...last, workout('Torso', 7), workout('Pierna', 8)], now)?.routine.id).toBe('Brazo')
+  })
+
+  it('si cambias el orden, toca la primera que falta', () => {
+    expect(nextRoutine(routines, [], [...last, workout('Pierna', 7)], now)?.routine.id).toBe('Torso')
+  })
+
+  it('avisa si hoy ya has entrenado y dice la siguiente', () => {
+    const r = nextRoutine(routines, [], [...last, workout('Torso', 7), workout('Pierna', 12)], now)
+    expect(r?.trainedToday).toBe(true)
+    expect(r?.routine.id).toBe('Brazo')
+  })
+
+  it('si la semana pasada no entrenaste, usa la anterior', () => {
+    const old = [workout('Brazo', -7), workout('Torso', -5)] // 23 y 25 nov
+    expect(nextRoutine(routines, [], old, now)?.routine.id).toBe('Brazo')
+  })
+
+  it('sin plan guardado, el plan es la semana de referencia; un plan guardado manda', () => {
+    const p = weekPlanFor([], routines, last, now)
+    expect(p.source).toBe('reference')
+    expect(p.items).toEqual([{ routineId: 'Torso', timesPerWeek: 2 }, { routineId: 'Pierna', timesPerWeek: 1 }, { routineId: 'Brazo', timesPerWeek: 1 }])
+    expect(weekPlanFor([{ routineId: 'Torso', timesPerWeek: 3 }], routines, last, now).source).toBe('saved')
+    expect(weekPlanFor([], routines, [], now).source).toBe('default')
   })
 })

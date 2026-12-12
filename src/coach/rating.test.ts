@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SEED_EXERCISES } from '../db/seed-exercises'
 import type { Exercise, Routine, RoutineExercise } from '../db/types'
-import { loggedMuscleSets, rateRoutine, rateWeek } from './rating'
+import { loggedMuscleSets, loggedRegionSets, rateRoutine, rateWeek, weeklyMuscleHistory } from './rating'
 import type { Workout, WorkoutSet } from '../db/types'
 
 const exMap = new Map<string, Exercise>(
@@ -126,5 +126,27 @@ describe('rating de la semana', () => {
     const m = loggedMuscleSets(finished, exMap, 0, 10)
     expect(m.Pecho).toBe(2)
     expect(m.Tríceps).toBe(1)
+  })
+})
+
+describe('partes hechas según el agarre', () => {
+  const day = (d: number) => new Date(2026, 11, d, 18).getTime()
+  const set = (type: WorkoutSet['type'] = 'normal'): WorkoutSet => ({ id: 's', type, weightKg: 50, reps: 10, completed: true, previous: null })
+  const w = (d: number, grip: 'abierto' | 'cerrado'): Workout => ({
+    id: 'w' + d, routineId: null, name: '', status: 'finished', startedAt: day(d), finishedAt: day(d), notes: '', createdAt: 0, updatedAt: 0,
+    exercises: [{ id: 'e', exerciseId: 'lat-pulldown', grip, restSeconds: 90, notes: '', sets: [set(), set(), set('warmup')] }],
+  })
+
+  it('jalón cerrado suma al dorsal y abierto reparte con la espalda alta; el calentamiento no cuenta', () => {
+    expect(loggedRegionSets([w(8, 'cerrado')], exMap, 0, Infinity).Dorsal).toBe(2)
+    const open = loggedRegionSets([w(8, 'abierto')], exMap, 0, Infinity)
+    expect(open['Espalda alta']).toBeGreaterThan(0)
+    expect((open.Dorsal ?? 0) + (open['Espalda alta'] ?? 0)).toBeCloseTo(2)
+  })
+
+  it('historial semanal de un músculo, la semana actual al final', () => {
+    const h = weeklyMuscleHistory([w(1, 'cerrado'), w(8, 'abierto'), w(9, 'cerrado')], exMap, 'Espalda', 3, day(12))
+    expect(h.map((x) => x.sets)).toEqual([0, 2, 4])
+    expect(h[2].regions.Dorsal).toBeGreaterThan(h[1].regions.Dorsal ?? 0)
   })
 })
