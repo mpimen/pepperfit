@@ -31,7 +31,7 @@ interface Shape {
   hip: number
   thigh: number // grosor del muslo
 }
-const BODY: Record<BodySex, Shape> = {
+export const BODY: Record<BodySex, Shape> = {
   hombre: { sh: 40, chest: 34, waist: 25, hip: 28, thigh: 26 },
   mujer: { sh: 34, chest: 29, waist: 21, hip: 31, thigh: 28 },
 }
@@ -51,8 +51,8 @@ function Bar({ s, a, b, w, fill }: { s: Side; a: [number, number]; b: [number, n
   return <line x1={X(s, a[0])} y1={a[1]} x2={X(s, b[0])} y2={b[1]} stroke={fill} strokeWidth={w} strokeLinecap="round" />
 }
 
-function Silhouette({ b, sex }: { b: Shape; sex: BodySex }) {
-  const c = '#e9ecf1'
+export function Silhouette({ b, sex, tone = '#e9ecf1' }: { b: Shape; sex: BodySex; tone?: string }) {
+  const c = tone
   const torso = `M${X(-1, b.sh - 8)},50 L${X(1, b.sh - 8)},50 C${X(1, b.sh)},52 ${X(1, b.chest + 2)},68 ${X(1, b.chest)},92
     C${X(1, b.chest - 3)},120 ${X(1, b.waist)},140 ${X(1, b.waist)},152 C${X(1, b.waist)},162 ${X(1, b.hip)},170 ${X(1, b.hip)},186
     L${X(-1, b.hip)},186 C${X(-1, b.hip)},170 ${X(-1, b.waist)},162 ${X(-1, b.waist)},152 C${X(-1, b.waist)},140 ${X(-1, b.chest - 3)},120 ${X(-1, b.chest)},92
@@ -110,7 +110,7 @@ function Zone({
   )
 }
 
-function Front({ b, sex, zone }: { b: Shape; sex: BodySex; zone: ZoneFn }) {
+export function Front({ b, sex, zone }: { b: Shape; sex: BodySex; zone: ZoneFn }) {
   const f = sex === 'mujer' ? 4 : 0
   return (
     <>
@@ -138,7 +138,7 @@ function Front({ b, sex, zone }: { b: Shape; sex: BodySex; zone: ZoneFn }) {
   )
 }
 
-function Back({ b, zone }: { b: Shape; zone: ZoneFn }) {
+export function Back({ b, zone }: { b: Shape; zone: ZoneFn }) {
   return (
     <>
       {zone('Espalda', (fill) => (
@@ -164,7 +164,7 @@ function Back({ b, zone }: { b: Shape; zone: ZoneFn }) {
   )
 }
 
-type ZoneFn = (muscle: TrackedMuscle, children: (fill: string) => ReactNode) => ReactNode
+export type ZoneFn = (muscle: TrackedMuscle, children: (fill: string) => ReactNode) => ReactNode
 
 /** Cuerpo de frente y de espalda con cada músculo coloreado por su valoración. Tocar un músculo lo selecciona. */
 export function BodyMap({
