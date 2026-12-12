@@ -94,6 +94,11 @@ export interface WorkoutExercise {
   notes: string
   sets: WorkoutSet[]
   coach?: CoachHint | null
+  /** foto del momento: nombre del ejercicio al terminar el entreno (los antiguos no lo tienen) */
+  name?: string
+  /** rango de reps de la rutina al empezar el entreno */
+  repsMin?: number | null
+  repsMax?: number | null
 }
 
 export type WorkoutStatus = 'active' | 'finished'

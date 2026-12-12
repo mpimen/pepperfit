@@ -69,6 +69,25 @@ describe('sugerencias de la sesión anterior', () => {
     expect(done.exercises[0].sets).toHaveLength(1)
   })
 
+  it('el entreno terminado guarda la rutina tal como era: editar la rutina o renombrar el ejercicio no lo cambia', async () => {
+    const routine = await saveRoutine({
+      id: 'r-foto', name: 'Empuje', notes: '',
+      exercises: [{ ...newRoutineExercise('bench-press', 90), repsMin: 6, repsMax: 10 }, newRoutineExercise('squat', 120)],
+    })
+    const w = await startWorkoutFromRoutine(routine.id)
+    const done = await logAndFinish(w, [[[80, 8]], [[100, 5]]])
+    const benchName = done.exercises[0].name
+    expect(benchName).toBeTruthy()
+    expect(done.exercises[0]).toMatchObject({ repsMin: 6, repsMax: 10 })
+
+    await saveRoutine({ ...routine, name: 'Otra', exercises: [newRoutineExercise('squat', 60)] })
+    await db.exercises.update('bench-press', { name: 'Renombrado' })
+    const stored = await db.workouts.get(done.id)
+    expect(stored?.name).toBe('Empuje')
+    expect(stored?.exercises.map((e) => e.exerciseId)).toEqual(['bench-press', 'squat'])
+    expect(stored?.exercises[0].name).toBe(benchName)
+  })
+
   it('tras llegar al tope del rango en todas las series, el siguiente entreno propone subir peso', async () => {
     const routine = await saveRoutine({
       id: 'r3',

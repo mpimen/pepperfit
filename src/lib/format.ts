@@ -44,3 +44,14 @@ export function formatSet(s: { weightKg: number | null; reps: number | null }): 
   if (!s.weightKg) return `${s.reps ?? 0} reps`
   return `${formatKg(s.weightKg)} kg × ${s.reps ?? 0}`
 }
+
+/** Nombre de un ejercicio de un entreno: el congelado al terminarlo o, en entrenos antiguos, el actual del catálogo. */
+export function workoutExerciseName(e: { exerciseId: string; name?: string }, exMap: Map<string, { name: string }>): string {
+  return e.name ?? exMap.get(e.exerciseId)?.name ?? 'Ejercicio borrado'
+}
+
+export function formatRepRange(min: number | null | undefined, max: number | null | undefined): string | null {
+  if (min == null && max == null) return null
+  if (min == null || max == null || min === max) return `${min ?? max} reps`
+  return `${min}–${max} reps`
+}

@@ -8,7 +8,7 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 - **Entrenar:** rutinas; al empezar una, cada serie lleva kg/reps sugeridos (objetivo de sobrecarga progresiva o, si no hay, lo de la última sesión). ✓ acepta lo sugerido.
 - **Progresión por rutina:** cada rutina progresa con su propio historial (otro orden/fatiga); sin historial en esa rutina, la última sesión de cualquier entreno es solo referencia. Si no llegas al mínimo del rango: *consolidar*, y tras 2 sesiones, volver al peso anterior. Una serie "al fallo" cuenta como RIR 0.
 - **Celebración al marcar ✓:** aviso si superas la serie equivalente de la última vez y confeti (`canvas-confetti`) si es récord del ejercicio (`lib/celebrate.ts`).
-- **Temporizador de descanso** al marcar una serie; historial con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
+- **Temporizador de descanso** al marcar una serie; historial en calendario mensual con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
 - **Entrenador** (`/coach`): pestaña *Progreso* (doble progresión por ejercicio) y pestaña *Plan* (series semanales por músculo y criterios de cada rutina y de la semana). Sin nota 0–100: se muestra "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
 - **Ajustes:** objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar/importar copia JSON, recordatorio de copia.
 
@@ -43,6 +43,7 @@ npm run lint      # oxlint (avisos de estilo conocidos, sin errores)
 - **Catálogo:** los ids de `seed-exercises.ts` son estables y no se reutilizan. `ensureSeedExercises` es idempotente (añade lo que falte, no pisa ediciones) y se llama al abrir la base y tras importar.
 - **Esquema Dexie:** solo hay `version(1)`; los campos nuevos de `Settings` se añaden en `DEFAULT_SETTINGS` (se guardan como filas clave/valor, sin migración). Si cambian los índices, hay que subir la versión.
 - **Marcadores de herramientas:** `src/guard.test.ts` falla si algún `.md`/`.ts`/`.tsx` contiene un texto de marcador de compresión de contexto (ocurrió una vez en `CLAUDE.md`). Tras escribir archivos con Write/Edit, comprobar con `npm test`.
+- **Historial congelado:** un entreno guarda la rutina tal como era (nombre, orden, series y, al terminar, el nombre de cada ejercicio en `WorkoutExercise.name`, más `repsMin/repsMax`). Para mostrar nombres usar `workoutExerciseName` (`lib/format.ts`), que cae al catálogo en entrenos antiguos. Nunca reescribir entrenos terminados al editar rutinas o ejercicios.
 - Los guardados del entreno en curso son inmediatos (efecto en `ActiveWorkout.tsx`); no reintroducir un debounce, perdería datos al cerrar la app.
 
 ## Despliegue

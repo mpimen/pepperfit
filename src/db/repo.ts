@@ -121,6 +121,8 @@ function buildWorkoutExercise(
     restSeconds,
     notes: re?.notes ?? '',
     coach,
+    repsMin: re?.repsMin ?? null,
+    repsMax: re?.repsMax ?? null,
     sets: Array.from({ length: n }, (_, i) => ({ ...emptySet(prev[i] ?? null), target: targets[i] })),
   }
 }
@@ -215,7 +217,16 @@ export function cleanWorkout(w: Workout): Workout {
 
 export async function finishWorkout(w: Workout): Promise<Workout> {
   const now = Date.now()
-  const done: Workout = { ...cleanWorkout(w), status: 'finished', finishedAt: w.finishedAt ?? now, updatedAt: now }
+  const clean = cleanWorkout(w)
+  // se congela el nombre de cada ejercicio: si luego se renombra o cambia la rutina, el historial sigue igual
+  const exercises = await db.exercises.bulkGet(clean.exercises.map((e) => e.exerciseId))
+  const done: Workout = {
+    ...clean,
+    exercises: clean.exercises.map((e, i) => ({ ...e, name: e.name ?? exercises[i]?.name })),
+    status: 'finished',
+    finishedAt: w.finishedAt ?? now,
+    updatedAt: now,
+  }
   await db.workouts.put(done)
   return done
 }
