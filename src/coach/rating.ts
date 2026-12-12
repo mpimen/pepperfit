@@ -149,6 +149,8 @@ export interface WeekMuscle {
   /** sesiones por semana con ≥ 2 series ponderadas de ese músculo */
   frequency: number
   status: 'low' | 'ok' | 'high' | 'none'
+  /** valoración: good/warn/bad en músculos principales (cuenta como criterio); info en los opcionales */
+  level: Finding['level']
   /** reparto orientativo entre las partes del músculo (vacío si no tiene partes) */
   regions: { region: Region; sets: number }[]
 }
@@ -196,7 +198,8 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
     const sets = round1(total[muscle])
     const status = sets === 0 ? 'none' : sets < lo ? 'low' : sets > hi * 1.25 ? 'high' : 'ok'
     const parts: readonly Region[] = (REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []
-    return { muscle, sets, frequency: freq[muscle], status, regions: parts.map((region) => ({ region, sets: round1(regionTotal[region] ?? 0) })) }
+    const level: Finding['level'] = !MAJOR_MUSCLES.includes(muscle) ? 'info' : sets >= lo ? 'good' : sets < lo / 2 ? 'bad' : 'warn'
+    return { muscle, sets, frequency: freq[muscle], status, level, regions: parts.map((region) => ({ region, sets: round1(regionTotal[region] ?? 0) })) }
   })
 
   const f: Finding[] = []
@@ -207,11 +210,10 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
 
   // Un criterio por músculo principal: series semanales dentro del rango del objetivo
   const major = muscles.filter((m) => MAJOR_MUSCLES.includes(m.muscle))
-  const volumeWhy = 'Schoenfeld 2017 y Pelland 2024: más series semanales por músculo → más hipertrofia, con rendimientos decrecientes.'
   for (const m of major) {
-    if (m.sets >= lo) {
+    if (m.level === 'good') {
       f.push({ level: 'good', title: `${m.muscle}: ${formatSets(m.sets)} series/sem (en rango)` })
-    } else if (m.sets < lo / 2) {
+    } else if (m.level === 'bad') {
       f.push({ level: 'bad', title: `${m.muscle}: ${m.sets === 0 ? 'sin trabajo' : `solo ${formatSets(m.sets)} series`}`, detail: `Apunta a ${lo}–${hi} series semanales. ${ADVICE[m.muscle] ?? ''}`.trim(), why: volumeWhy })
     } else {
       f.push({ level: 'warn', title: `${m.muscle}: ${formatSets(m.sets)} series/sem (bajo)`, detail: `Por debajo de ${lo}. Añade ${Math.ceil(lo - m.sets)}–${Math.ceil(lo - m.sets) + 2} series a la semana.`, why: volumeWhy })
@@ -276,11 +278,14 @@ export function routineRegionSets(routine: Routine, exMap: Map<string, Exercise>
   return out
 }
 
+export const VOLUME_WHY = 'Schoenfeld 2017 y Pelland 2024: más series semanales por músculo → más hipertrofia, con rendimientos decrecientes.'
+const volumeWhy = VOLUME_WHY
+
 export function formatSets(n: number) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',')
 }
 
-const ADVICE: Partial<Record<TrackedMuscle, string>> = {
+export const ADVICE: Partial<Record<TrackedMuscle, string>> = {
   Pecho: 'Prueba press banca o press inclinado con mancuernas.',
   Espalda: 'Prueba dominadas, jalón o remo.',
   Hombros: 'Añade press militar o elevaciones laterales.',

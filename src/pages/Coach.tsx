@@ -1,42 +1,63 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { GOALS, repRange } from '../coach/goals'
 import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
-import { computeProgression, KIND_LABEL, progressionHistory, sessionScore, type ProgressionResult } from '../coach/progression'
-import { effectivePlan, rateRoutine, rateWeek, type WeekMuscle } from '../coach/rating'
+import { computeProgression, KIND_LABEL, progressionHistory, type ProgressionResult } from '../coach/progression'
+import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
+import { ADVICE, effectivePlan, formatSets, rateRoutine, rateWeek, VOLUME_WHY, type WeekMuscle, type WeekRating } from '../coach/rating'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
+import { BodyMap, LEVEL_FILL, muscleFill } from '../components/BodyMap'
+import { Sparkline } from '../components/LineChart'
 import { Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 import { useExerciseMap, useFinishedWorkouts, useRoutines, useSettings } from '../db/hooks'
 import { incrementFor, setSetting } from '../db/repo'
 import type { Exercise, ProgressionKind, Routine, Settings, Workout } from '../db/types'
 import { formatKg } from '../lib/format'
-import { occurrenceOf, variantName } from '../lib/variant'
+import { occurrenceOf, sameVariant, variantName, type Variant } from '../lib/variant'
+import { sessionPoints, workoutSetCount } from '../lib/stats'
 
-type Tab = 'progreso' | 'plan'
+type Tab = 'resumen' | 'ejercicios' | 'plan'
+const TABS: [Tab, string][] = [
+  ['resumen', 'Resumen'],
+  ['ejercicios', 'Ejercicios'],
+  ['plan', 'Plan'],
+]
 
 export default function Coach() {
   const routines = useRoutines()
   const exMap = useExerciseMap()
   const settings = useSettings()
   const finished = useFinishedWorkouts()
-  const [tab, setTab] = useState<Tab>('progreso')
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = TABS.some(([k]) => k === params.get('tab')) ? (params.get('tab') as Tab) : 'resumen'
+  const setTab = (t: Tab) => setParams(t === 'resumen' ? {} : { tab: t }, { replace: true })
 
-  if (!routines || !exMap || !settings || !finished) return <Spinner />
-  const ctx: Ctx = { routines, exMap, settings, finished }
+  const entries = useMemo(
+    () => (routines && exMap && settings && finished ? progressEntries({ routines, exMap, settings, finished }) : []),
+    [routines, exMap, settings, finished],
+  )
+  const week = useMemo(
+    () => (routines && exMap && settings ? rateWeek(settings.weekPlan, routines, exMap, settings.goal) : null),
+    [routines, exMap, settings],
+  )
+
+  if (!routines || !exMap || !settings || !finished || !week) return <Spinner />
+  const ctx: Ctx = { routines, exMap, settings, finished, entries, week, setTab }
 
   return (
     <>
       <Header title="Entrenador" />
       <div className="sticky top-[calc(3.25rem+env(safe-area-inset-top))] z-10 bg-bg/90 px-4 pb-2 pt-3 backdrop-blur-md">
-        <div className="grid grid-cols-2 rounded-xl bg-field p-1 text-sm font-semibold">
-          {(
-            [
-              ['progreso', 'Progreso'],
-              ['plan', 'Plan'],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} className={`rounded-lg py-1.5 transition ${tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted'}`} onClick={() => setTab(k)}>
+        <div className="grid grid-cols-3 rounded-xl bg-field p-1 text-sm font-semibold" role="tablist">
+          {TABS.map(([k, label]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              className={`rounded-lg py-1.5 transition ${tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
+              onClick={() => setTab(k)}
+            >
               {label}
             </button>
           ))}
@@ -50,8 +71,10 @@ export default function Coach() {
       </div>
       {routines.length === 0 ? (
         <Empty>Crea una rutina para que el entrenador pueda analizarla.</Empty>
-      ) : tab === 'progreso' ? (
-        <ProgressTab {...ctx} />
+      ) : tab === 'resumen' ? (
+        <SummaryTab {...ctx} />
+      ) : tab === 'ejercicios' ? (
+        <ExercisesTab {...ctx} />
       ) : (
         <>
           <WeekTab {...ctx} />
@@ -67,10 +90,185 @@ interface Ctx {
   exMap: Map<string, Exercise>
   settings: Settings
   finished: Workout[]
+  entries: Entry[]
+  week: WeekRating
+  setTab: (t: Tab) => void
 }
 
-function WeekTab({ routines, exMap, settings }: Ctx) {
-  const week = rateWeek(settings.weekPlan, routines, exMap, settings.goal)
+/** Un ejercicio (con agarre) de una rutina y lo que toca en la próxima sesión. */
+interface Entry extends ProgressEntry {
+  key: string
+  variant: Variant
+  p: ProgressionResult
+}
+
+function progressEntries({ routines, exMap, settings, finished }: Pick<Ctx, 'routines' | 'exMap' | 'settings' | 'finished'>): Entry[] {
+  const out: Entry[] = []
+  for (const r of routines) {
+    r.exercises.forEach((re, i) => {
+      const ex = exMap.get(re.exerciseId)
+      const history = progressionHistory(finished, re, r.id, occurrenceOf(r.exercises, i))
+      const p = computeProgression({ ...history, repRange: repRange(settings.goal, re.repsMin, re.repsMax), incrementKg: incrementFor(ex, re.exerciseId, re) })
+      out.push({
+        key: `${r.id}-${re.id}`,
+        variant: { exerciseId: re.exerciseId, grip: re.grip ?? null },
+        name: variantName(ex?.name ?? 'Ejercicio', re.grip),
+        routine: r.name || 'Sin nombre',
+        kind: p.kind,
+        message: p.message,
+        p,
+      })
+    })
+  }
+  return out
+}
+
+const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-amber-400', bad: 'bg-red-500' }
+
+function SummaryTab({ entries, week, settings, finished, setTab }: Ctx) {
+  const steps = nextSteps(entries, week)
+  const [selected, setSelected] = useState<TrackedMuscle | null>(null)
+  const sex = settings.sex ?? 'hombre'
+  const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
+  const [now] = useState(() => Date.now())
+  const recent = finished.filter((w) => w.startedAt > now - 7 * 86400e3)
+  const recentSets = recent.reduce((n, w) => n + workoutSetCount(w), 0)
+
+  return (
+    <div className="space-y-4 px-4 pb-6 pt-1">
+      <Card className="p-4">
+        <h2 className="text-lg font-bold tracking-tight">Próximos pasos</h2>
+        {steps.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">Nada urgente: sigue sumando repeticiones y apunta tus entrenos.</p>
+        ) : (
+          <ol className="mt-3 space-y-1">
+            {steps.map((st, i) => (
+              <li key={i}>
+                <button className="flex w-full items-start gap-3 rounded-xl p-2 text-left active:bg-field" onClick={() => setTab(st.tab)}>
+                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${TONE_DOT[st.tone]}`} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">{st.title}</span>
+                    <span className="block text-sm text-muted">{st.detail}</span>
+                  </span>
+                  <span className="text-faint" aria-hidden>
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="p-3 text-center">
+          <div className="text-xs text-muted">Últimos 7 días</div>
+          <div className="text-xl font-bold tabular-nums">{recent.length}</div>
+          <div className="text-xs text-faint">
+            {recent.length === 1 ? 'entreno' : 'entrenos'} · {recentSets} series
+          </div>
+        </Card>
+        <button className="block text-left" onClick={() => setTab('plan')}>
+          <Card className="h-full p-3 text-center active:bg-field">
+            <div className="text-xs text-muted">Tu plan</div>
+            <div className="text-xl font-bold tabular-nums">
+              {week.verdict.met}
+              <span className="text-sm text-faint">/{week.verdict.total}</span>
+            </div>
+            <div className="text-xs text-faint">criterios · {week.sessions} sesiones/sem</div>
+          </Card>
+        </button>
+      </div>
+
+      <Card className="p-4">
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">Tu cuerpo esta semana</h2>
+            <p className="text-xs text-muted">Series de trabajo planificadas por músculo. Toca uno.</p>
+          </div>
+          <div className="flex shrink-0 rounded-lg bg-field p-0.5 text-xs font-semibold" role="group" aria-label="Figura">
+            {(['hombre', 'mujer'] as const).map((x) => (
+              <button
+                key={x}
+                aria-pressed={sex === x}
+                className={`rounded-md px-2 py-1 ${sex === x ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
+                onClick={() => void setSetting('sex', x)}
+              >
+                {x === 'hombre' ? 'Hombre' : 'Mujer'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <BodyMap muscles={week.muscles} sex={sex} selected={selected} onSelect={(m) => setSelected(selected === m ? null : m)} />
+        <Legend />
+        <div className="mt-3 min-h-[5.5rem] rounded-xl bg-field p-3" aria-live="polite">
+          {sel ? <MuscleDetail m={sel} range={week.range} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+const LEVEL_TEXT: Record<WeekMuscle['level'], string> = { good: 'En rango', warn: 'Bajo', bad: 'Muy bajo', info: 'Opcional' }
+
+function Legend() {
+  const items: [string, string][] = [
+    [LEVEL_FILL.good, 'En rango'],
+    [LEVEL_FILL.warn, 'Bajo'],
+    [LEVEL_FILL.bad, 'Muy bajo'],
+    [LEVEL_FILL.info, 'Opcional'],
+    [LEVEL_FILL.none, 'Sin trabajo'],
+  ]
+  return (
+    <ul className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted">
+      {items.map(([c, l]) => (
+        <li key={l} className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} aria-hidden />
+          {l}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function MuscleDetail({ m, range }: { m: WeekMuscle; range: [number, number] }) {
+  const [why, setWhy] = useState(false)
+  const major = m.level !== 'info'
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold">{m.muscle}</h3>
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: muscleFill(m) }}>
+          {m.sets === 0 && !major ? 'Sin trabajo' : LEVEL_TEXT[m.level]}
+        </span>
+      </div>
+      <p className="mt-1 text-sm text-ink-2">
+        <b className="tabular-nums">{formatSets(m.sets)}</b> series/semana{major && ` · objetivo ${range[0]}–${range[1]}`}
+        {m.frequency > 0 && ` · ${m.frequency}×/semana`}
+      </p>
+      {m.sets > 0 && m.regions.length > 0 && (
+        <p className="mt-1 text-xs text-muted">{m.regions.map((r) => `${r.region} ${formatSets(r.sets)}`).join(' · ')}</p>
+      )}
+      {major && m.level !== 'good' && ADVICE[m.muscle] && <p className="mt-1 text-sm text-muted">{ADVICE[m.muscle]}</p>}
+      {major ? (
+        <>
+          <button className="mt-1 text-xs font-semibold text-accent" aria-expanded={why} onClick={() => setWhy(!why)}>
+            {why ? 'Ocultar' : '¿En qué se basa?'}
+          </button>
+          {why && (
+            <p className="mt-1 text-xs text-muted">
+              {VOLUME_WHY} Los ejercicios secundarios cuentan media serie y el calentamiento no cuenta.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-faint">Músculo opcional: no cuenta en los criterios.</p>
+      )}
+    </div>
+  )
+}
+
+function WeekTab({ routines, settings, week }: Ctx) {
   const plan = effectivePlan(settings.weekPlan, routines)
   const times = (id: string) => (settings.weekPlan.length ? (settings.weekPlan.find((p) => p.routineId === id)?.timesPerWeek ?? 0) : (plan.find((p) => p.routineId === id)?.timesPerWeek ?? 0))
   const setTimes = (id: string, n: number) => {
@@ -170,92 +368,121 @@ function RoutinesTab({ routines, exMap, settings }: Ctx) {
   )
 }
 
-function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
-  const items = useMemo(() => {
-    const out: { key: string; name: string; routine: string; p: ProgressionResult; best: number | null; trend: number | null }[] = []
-    for (const r of routines) {
-      r.exercises.forEach((re, i) => {
-        const occ = occurrenceOf(r.exercises, i)
-        const ex = exMap.get(re.exerciseId)
-        const history = progressionHistory(finished, re, r.id, occ)
-        const sessions = history.reference ? [] : history.sessions
-        const p = computeProgression({ ...history, repRange: repRange(settings.goal, re.repsMin, re.repsMax), incrementKg: incrementFor(ex, re.exerciseId, re) })
-        const scores = sessions.map(sessionScore)
-        const best = scores.length ? scores[0] : null
-        const old = scores[Math.min(scores.length - 1, 4)]
-        const trend = scores.length >= 2 && old ? ((scores[0] - old) / old) * 100 : null
-        out.push({ key: `${r.id}-${re.id}`, name: variantName(ex?.name ?? 'Ejercicio', re.grip), routine: r.name, p, best, trend })
-      })
-    }
-    return out
-  }, [routines, exMap, settings.goal, finished])
+/** Del más urgente al menos: el estado de un ejercicio que está en varias rutinas es el más urgente. */
+const KIND_ORDER: ProgressionKind[] = ['deload', 'increase', 'bodyweight', 'stalled', 'hold', 'reps', 'new']
+const FILTERS: { key: string; label: string; kinds: ProgressionKind[] }[] = [
+  { key: 'all', label: 'Todos', kinds: KIND_ORDER },
+  { key: 'up', label: 'Subir', kinds: ['increase', 'bodyweight'] },
+  { key: 'reps', label: 'Progresando', kinds: ['reps'] },
+  { key: 'fix', label: 'A revisar', kinds: ['deload', 'hold', 'stalled'] },
+  { key: 'new', label: 'Sin datos', kinds: ['new'] },
+]
 
-  const groups: { kinds: ProgressionKind[]; title: string; hint: string }[] = [
-    { kinds: ['increase', 'bodyweight'], title: 'Listos para subir', hint: 'Has completado el rango: toca más carga.' },
-    { kinds: ['reps'], title: 'Progresando', hint: 'Mismo peso, suma repeticiones.' },
-    { kinds: ['hold', 'deload'], title: 'A consolidar', hint: 'No llegaste al mínimo del rango: repite el peso o vuelve al anterior.' },
-    { kinds: ['stalled'], title: 'Estancados', hint: 'Llevan 3 sesiones o más sin mejorar su mejor marca.' },
-    { kinds: ['new'], title: 'Sin datos aún', hint: 'Entrena la rutina para tener referencia (cada rutina progresa por separado).' },
-  ]
+function ExercisesTab({ entries, finished, settings, exMap }: Ctx) {
+  const [filter, setFilter] = useState('all')
+  const groups = useMemo(() => {
+    const map = new Map<string, Entry[]>()
+    for (const e of entries) {
+      const k = `${e.variant.exerciseId}|${e.variant.grip ?? ''}`
+      map.set(k, [...(map.get(k) ?? []), e])
+    }
+    return [...map.entries()]
+      .map(([key, list]) => {
+        const sorted = [...list].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+        const ex = exMap.get(list[0].variant.exerciseId)
+        const bw = ex?.equipment === 'Peso corporal' ? (settings.bodyWeightKg ?? 0) : 0
+        const pts = sessionPoints(finished, (x) => sameVariant(x, list[0].variant), bw).slice(-10)
+        const first = pts[0]?.e1rm
+        const last = pts[pts.length - 1]?.e1rm
+        return { key, entries: sorted, kind: sorted[0].kind, values: pts.map((p) => p.e1rm), last, change: first && last && pts.length > 1 ? ((last - first) / first) * 100 : null }
+      })
+      .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+  }, [entries, finished, exMap, settings.bodyWeightKg])
+
+  const kinds = FILTERS.find((f) => f.key === filter)!.kinds
+  const shown = groups.filter((g) => kinds.includes(g.kind))
 
   return (
-    <div className="space-y-4 px-4 pb-4 pt-1">
-      <Card className="p-4 text-sm text-muted">
-        <b className="text-ink">Doble progresión:</b> mantén el peso y suma repeticiones hasta llegar al tope del rango en todas las series; entonces sube peso y las repeticiones bajan un poco.
-        Si anotas las reps en reserva y todas las series fueron fáciles (3+), te propone subir antes; si no llegas al mínimo, a consolidar o volver al peso anterior. Cada rutina progresa por separado, porque el orden y la fatiga cambian. Durante el entreno verás el objetivo de cada serie en gris.
-        {!settings.progressionHints && (
-          <span className="mt-2 block text-amber-700">
-            Los objetivos en el entreno están desactivados.{' '}
-            <Link className="font-semibold underline" to="/settings">
-              Activar
-            </Link>
-          </span>
-        )}
-      </Card>
-      {groups.map((g) => {
-        const list = items.filter((x) => g.kinds.includes(x.p.kind))
-        if (!list.length) return null
-        return (
-          <section key={g.title}>
-            <div className="mb-2 px-1">
-              <h3 className="font-bold">
-                {g.title} <span className="text-faint">· {list.length}</span>
-              </h3>
-              <p className="text-xs text-muted">{g.hint}</p>
-            </div>
-            <Card className="divide-y divide-line">
-              {list.map((x) => (
-                <div key={x.key} className="p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate font-semibold">{x.name}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${KIND_STYLE[x.p.kind]}`}>{KIND_LABEL[x.p.kind]}</span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-faint">{x.routine}</div>
-                  <div className="mt-1 text-sm text-ink-2">{x.p.message}</div>
-                  {x.best != null && x.best > 0 && (
-                    <div className="mt-1 text-xs text-muted">
-                      1RM estimado {formatKg(Math.round(x.best * 2) / 2)} kg
-                      {x.trend != null && (
-                        <span className={x.trend > 0.5 ? 'text-emerald-700' : x.trend < -0.5 ? 'text-red-700' : ''}>
-                          {' '}
-                          · {x.trend > 0 ? '▲' : x.trend < 0 ? '▼' : '='} {Math.abs(x.trend).toFixed(1).replace('.', ',')} % en las últimas sesiones
-                        </span>
-                      )}
-                    </div>
+    <div className="space-y-3 px-4 pb-6 pt-1">
+      <details className="group rounded-2xl bg-card p-4 text-sm text-muted shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-line/60">
+        <summary className="cursor-pointer list-none font-semibold text-ink">
+          ¿Cómo funciona la progresión? <span className="text-faint group-open:hidden">▾</span>
+          <span className="hidden text-faint group-open:inline">▴</span>
+        </summary>
+        <p className="mt-2">
+          <b className="text-ink">Doble progresión:</b> mantén el peso y suma repeticiones hasta llegar al tope del rango en todas las series; entonces sube peso y las
+          repeticiones bajan un poco. Si anotas las reps en reserva y todas las series fueron fáciles (3+), te propone subir antes; si no llegas al mínimo, a consolidar o
+          volver al peso anterior.
+        </p>
+        <p className="mt-2">Cada rutina y cada agarre progresan por separado, porque el orden y la fatiga cambian. Durante el entreno verás el objetivo de cada serie en gris.</p>
+      </details>
+      {!settings.progressionHints && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          Los objetivos en el entreno están desactivados.{' '}
+          <Link className="font-semibold underline" to="/settings">
+            Activar
+          </Link>
+        </p>
+      )}
+
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar">
+        {FILTERS.map((f) => {
+          const n = groups.filter((g) => f.kinds.includes(g.kind)).length
+          if (f.key !== 'all' && n === 0) return null
+          return (
+            <button
+              key={f.key}
+              aria-pressed={filter === f.key}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.key ? 'bg-ink text-white' : 'bg-card text-ink-2 ring-1 ring-line'}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label} <span className="opacity-60">{n}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {shown.map((g) => (
+        <Card key={g.key} className="p-4">
+          <Link to={`/exercises/${g.entries[0].variant.exerciseId}`} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate font-bold">{g.entries[0].name}</h3>
+              {g.last != null && g.last > 0 ? (
+                <p className="text-xs text-muted">
+                  1RM estimado <b className="text-ink-2">{formatKg(Math.round(g.last * 2) / 2)} kg</b>
+                  {g.change != null && Math.abs(g.change) >= 0.5 && (
+                    <span className={g.change > 0 ? 'text-emerald-700' : 'text-red-700'}>
+                      {' '}
+                      {g.change > 0 ? '▲' : '▼'} {Math.abs(g.change).toFixed(1).replace('.', ',')} %
+                    </span>
                   )}
+                </p>
+              ) : (
+                <p className="text-xs text-faint">Sin sesiones todavía</p>
+              )}
+            </div>
+            <Sparkline values={g.values} />
+          </Link>
+          <ul className="mt-3 space-y-2 border-t border-line pt-3">
+            {g.entries.map((e) => (
+              <li key={e.key} className="text-sm">
+                <div className="flex items-center gap-2">
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${KIND_STYLE[e.kind]}`}>{KIND_LABEL[e.kind]}</span>
+                  <span className="truncate text-xs text-faint">{e.routine}</span>
                 </div>
-              ))}
-            </Card>
-          </section>
-        )
-      })}
+                <p className="mt-0.5 text-ink-2">{e.message}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
     </div>
   )
 }
 
 function toBars(m: Record<TrackedMuscle, number>): WeekMuscle[] {
   return TRACKED_MUSCLES.filter((k) => m[k] > 0)
-    .map((muscle) => ({ muscle, sets: m[muscle], frequency: 0, status: 'ok' as const, regions: [] }))
+    .map((muscle) => ({ muscle, sets: m[muscle], frequency: 0, status: 'ok' as const, level: 'info' as const, regions: [] }))
     .sort((a, b) => b.sets - a.sets)
 }
 

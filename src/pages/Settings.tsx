@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useSettings } from '../db/hooks'
 import { exportAll, importAll, setSetting } from '../db/repo'
-import { formatClock } from '../lib/format'
+import { formatClock, formatKg, parseNumber } from '../lib/format'
 import { GOALS } from '../coach/goals'
 import { backupLabel } from '../lib/backup'
 import type { Goal } from '../db/types'
@@ -70,6 +70,52 @@ export default function Settings() {
             </select>
           </label>
           <p className="mt-2 text-xs text-faint">Se aplica a los ejercicios nuevos que añadas. Unidades: kg.</p>
+        </Card>
+
+        <Card className="space-y-3 p-4">
+          <div>
+            <h2 className="font-semibold">Tus datos</h2>
+            <p className="text-xs text-faint">Opcionales. Solo se guardan en este dispositivo.</p>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span>
+              Figura
+              <span className="block text-xs text-faint">Solo para el dibujo del cuerpo en el Entrenador.</span>
+            </span>
+            <div className="flex shrink-0 rounded-lg bg-field p-0.5 text-sm font-semibold" role="group" aria-label="Figura">
+              {(['hombre', 'mujer'] as const).map((x) => (
+                <button
+                  key={x}
+                  aria-pressed={settings.sex === x}
+                  className={`rounded-md px-3 py-1 ${settings.sex === x ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
+                  onClick={() => setSetting('sex', settings.sex === x ? null : x)}
+                >
+                  {x === 'hombre' ? 'Hombre' : 'Mujer'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              Peso corporal
+              <span className="block text-xs text-faint">Se suma en las gráficas de dominadas, fondos y otros de peso corporal.</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1">
+              <input
+                key={settings.bodyWeightKg ?? 'none'}
+                type="text"
+                inputMode="decimal"
+                className="w-20 rounded-md border border-line-strong bg-field px-2 py-1.5 text-right text-[16px]"
+                defaultValue={settings.bodyWeightKg != null ? formatKg(settings.bodyWeightKg) : ''}
+                placeholder="—"
+                onBlur={(e) => {
+                  const n = parseNumber(e.target.value)
+                  void setSetting('bodyWeightKg', n != null && n >= 25 && n <= 300 ? n : null)
+                }}
+              />
+              kg
+            </span>
+          </label>
         </Card>
 
         <Card className="space-y-4 p-4">

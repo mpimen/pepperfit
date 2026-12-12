@@ -71,3 +71,26 @@ export function countPRs(workout: Workout, allFinished: Workout[]): number {
   }
   return prs
 }
+
+export interface SessionPoint {
+  t: number
+  /** peso máximo de la sesión (con el peso corporal sumado si se indica) */
+  maxWeight: number
+  /** mejor 1RM estimado de la sesión */
+  e1rm: number
+}
+
+/**
+ * Evolución por sesión (de la más antigua a la más reciente) de los bloques que cumplen `match`.
+ * `extraLoadKg`: peso corporal a sumar en ejercicios de peso corporal (el kg apuntado es lastre o, en negativo, asistencia).
+ */
+export function sessionPoints(finished: Workout[], match: (e: Variant) => boolean, extraLoadKg = 0): SessionPoint[] {
+  const out: SessionPoint[] = []
+  for (const w of finished) {
+    const sets = w.exercises.filter(match).flatMap((e) => e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0))
+    if (sets.length === 0) continue
+    const loads = sets.map((s) => ({ kg: (s.weightKg ?? 0) + extraLoadKg, reps: s.reps ?? 0 }))
+    out.push({ t: w.startedAt, maxWeight: Math.max(...loads.map((l) => l.kg)), e1rm: Math.max(...loads.map((l) => estimate1RM(l.kg, l.reps))) })
+  }
+  return out.sort((a, b) => a.t - b.t)
+}

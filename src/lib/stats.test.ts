@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { estimate1RM, repsAtWeight } from './stats'
+import type { Workout, WorkoutSet } from '../db/types'
+import { estimate1RM, repsAtWeight, sessionPoints } from './stats'
 
 describe('repsAtWeight', () => {
   it('es la inversa de estimate1RM', () => {
@@ -18,5 +19,24 @@ describe('repsAtWeight', () => {
   it('entradas inválidas devuelven 0', () => {
     expect(repsAtWeight(0, 50)).toBe(0)
     expect(repsAtWeight(100, 0)).toBe(0)
+  })
+})
+
+describe('sessionPoints', () => {
+  const set = (weightKg: number, reps: number, type: WorkoutSet['type'] = 'normal'): WorkoutSet => ({ id: 's', type, weightKg, reps, completed: true, previous: null })
+  const w = (startedAt: number, sets: WorkoutSet[]): Workout => ({
+    id: String(startedAt), routineId: null, name: '', status: 'finished', startedAt, finishedAt: startedAt, notes: '', createdAt: 0, updatedAt: 0,
+    exercises: [{ id: 'e', exerciseId: 'pull-up', restSeconds: 90, notes: '', sets }],
+  })
+
+  it('una entrada por sesión, de la más antigua a la más reciente, sin calentamiento', () => {
+    const pts = sessionPoints([w(2, [set(10, 5)]), w(1, [set(100, 1, 'warmup'), set(5, 8)])], (e) => e.exerciseId === 'pull-up')
+    expect(pts.map((p) => [p.t, p.maxWeight])).toEqual([[1, 5], [2, 10]])
+  })
+
+  it('peso corporal: suma tu peso (y resta la asistencia)', () => {
+    const pts = sessionPoints([w(1, [set(-20, 8)])], () => true, 80)
+    expect(pts[0].maxWeight).toBe(60)
+    expect(pts[0].e1rm).toBeCloseTo(estimate1RM(60, 8))
   })
 })

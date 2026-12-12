@@ -77,14 +77,33 @@ function FindingItem({ f }: { f: Finding }) {
 /** Criterios (cuentan) primero y, aparte, las notas orientativas (no cuentan). */
 export function FindingList({ findings }: { findings: Finding[] }) {
   const counted = findings.filter((f) => f.level !== 'info').sort((a, b) => ORDER[a.level] - ORDER[b.level])
+  const pending = counted.filter((f) => f.level !== 'good')
+  const met = counted.filter((f) => f.level === 'good')
   const info = findings.filter((f) => f.level === 'info')
+  const [showMet, setShowMet] = useState(pending.length === 0)
   return (
     <div className="space-y-4">
-      <ul className="space-y-3">
-        {counted.map((f, i) => (
-          <FindingItem key={i} f={f} />
-        ))}
-      </ul>
+      {pending.length > 0 && (
+        <ul className="space-y-3">
+          {pending.map((f, i) => (
+            <FindingItem key={i} f={f} />
+          ))}
+        </ul>
+      )}
+      {met.length > 0 && (
+        <div>
+          <button className="text-sm font-semibold text-emerald-700" aria-expanded={showMet} onClick={() => setShowMet(!showMet)}>
+            ✓ {met.length} {met.length === 1 ? 'cumplido' : 'cumplidos'} {showMet ? '▴' : '▾'}
+          </button>
+          {showMet && (
+            <ul className="mt-3 space-y-3">
+              {met.map((f, i) => (
+                <FindingItem key={i} f={f} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {info.length > 0 && (
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Orientativo (no puntúa)</h4>
@@ -104,6 +123,12 @@ const STATUS = {
   low: { label: 'Bajo', cls: 'text-amber-700' },
   ok: { label: 'En rango', cls: 'text-emerald-700' },
   high: { label: 'Alto', cls: 'text-red-700' },
+}
+
+/** Etiqueta de la barra: en los músculos principales, la misma valoración que el criterio y el cuerpo. */
+function barStatus(m: WeekMuscle) {
+  if (m.level === 'bad') return { label: m.sets === 0 ? 'Nada' : 'Muy bajo', cls: 'text-red-700' }
+  return STATUS[m.status]
 }
 
 /**
@@ -129,7 +154,7 @@ export function MuscleBars({ muscles, range, unit = 'series/sem' }: { muscles: W
             </div>
             <span className="text-right text-sm font-semibold tabular-nums">
               {formatSets(m.sets)}
-              {range && <span className={`block text-[10px] font-medium ${STATUS[m.status].cls}`}>{STATUS[m.status].label}</span>}
+              {range && <span className={`block text-[10px] font-medium ${barStatus(m).cls}`}>{barStatus(m).label}</span>}
             </span>
             {m.sets > 0 && m.regions.length > 0 && (
               <p className="col-start-2 col-end-4 -mt-1.5 text-[11px] leading-snug text-faint">

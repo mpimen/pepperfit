@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { deleteExercise } from '../db/repo'
 import { formatKg, formatSet, formatShortDate } from '../lib/format'
-import { estimate1RM, exerciseBests } from '../lib/stats'
+import { exerciseBests, sessionPoints } from '../lib/stats'
+import { LineChart } from '../components/LineChart'
+import { useSettings } from '../db/hooks'
 import { GRIP_LABEL, type Variant } from '../lib/variant'
 import type { Grip } from '../db/types'
 import { ExerciseForm } from '../components/ExerciseForm'
@@ -12,44 +14,12 @@ import { Button, Card, Empty, Header, Spinner } from '../components/ui'
 
 type Metric = 'weight' | 'rm'
 
-/** Gráfica mínima en SVG (sin dependencias). */
-function LineChart({ points }: { points: { x: number; y: number; label: string }[] }) {
-  if (points.length < 2) return <p className="py-6 text-center text-sm text-faint">Necesitas al menos 2 sesiones para ver la evolución.</p>
-  const W = 320
-  const H = 140
-  const P = 8
-  const ys = points.map((p) => p.y)
-  const min = Math.min(...ys)
-  const max = Math.max(...ys)
-  const span = max - min || 1
-  const sx = (i: number) => P + (i / (points.length - 1)) * (W - 2 * P)
-  const sy = (y: number) => H - P - ((y - min) / span) * (H - 2 * P)
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ')
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth={2.5} strokeLinejoin="round" />
-        {points.map((p, i) => (
-          <circle key={i} cx={sx(i)} cy={sy(p.y)} r={3.5} fill="var(--color-accent)" />
-        ))}
-      </svg>
-      <div className="mt-1 flex justify-between text-xs text-faint">
-        <span>
-          {points[0].label} · {formatKg(points[0].y)} kg
-        </span>
-        <span>
-          {points[points.length - 1].label} · {formatKg(points[points.length - 1].y)} kg
-        </span>
-      </div>
-    </div>
-  )
-}
-
 export default function ExerciseDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const exMap = useExerciseMap()
   const workouts = useFinishedWorkouts()
+  const settings = useSettings()
   const [metric, setMetric] = useState<Metric>('weight')
   const [editing, setEditing] = useState(false)
   const [grip, setGrip] = useState<Grip | null | 'all'>('all')
@@ -76,15 +46,15 @@ export default function ExerciseDetail() {
   if (!exMap || !workouts) return <Spinner />
   if (!ex) return <Empty>Ejercicio no encontrado.</Empty>
 
-  const bests = exerciseBests(workouts, (e: Variant) => e.exerciseId === ex.id && (grip === 'all' || (e.grip ?? null) === grip))
-  const points = [...sessions].reverse().map(({ w, sets }) => {
-    const work = sets.filter((s) => s.type !== 'warmup')
-    const y =
-      metric === 'weight'
-        ? Math.max(0, ...work.map((s) => s.weightKg ?? 0))
-        : Math.max(0, ...work.map((s) => estimate1RM(s.weightKg ?? 0, s.reps ?? 0)))
-    return { x: w.startedAt, y, label: formatShortDate(w.startedAt) }
-  })
+  const match = (e: Variant) => e.exerciseId === ex.id && (grip === 'all' || (e.grip ?? null) === grip)
+  const bests = exerciseBests(workouts, match)
+  // en ejercicios de peso corporal se suma tu peso (si lo has indicado en Ajustes): el kg apuntado es lastre o asistencia
+  const bodyweight = ex.equipment === 'Peso corporal' ? (settings?.bodyWeightKg ?? 0) : 0
+  const points = sessionPoints(workouts, match, bodyweight).map((p) => ({
+    x: p.t,
+    y: Math.round((metric === 'weight' ? p.maxWeight : p.e1rm) * 10) / 10,
+    label: formatShortDate(p.t),
+  }))
 
   return (
     <>
@@ -156,6 +126,7 @@ export default function ExerciseDetail() {
             ))}
           </div>
           <LineChart points={points} />
+          {bodyweight > 0 && <p className="mt-2 text-xs text-faint">Incluye tu peso corporal ({formatKg(bodyweight)} kg) más el lastre que apuntes.</p>}
         </Card>
 
         <h2 className="pt-2 font-semibold">Historial</h2>

@@ -138,6 +138,10 @@ export interface Settings {
   weekPlan: WeekPlanItem[]
   /** timestamp de la última exportación de copia de seguridad */
   lastBackupAt: number | null
+  /** solo para el dibujo del cuerpo en el Entrenador */
+  sex: 'hombre' | 'mujer' | null
+  /** para sumar tu peso en ejercicios de peso corporal (dominadas, fondos…) */
+  bodyWeightKg: number | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -147,4 +151,6 @@ export const DEFAULT_SETTINGS: Settings = {
   trackRir: true,
   weekPlan: [],
   lastBackupAt: null,
+  sex: null,
+  bodyWeightKg: null,
 }

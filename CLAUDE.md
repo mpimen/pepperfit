@@ -11,8 +11,8 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 - **Agarres:** cada ejercicio de rutina/entreno puede llevar agarre (`grip`); historial, récords, sugerencias y progresión van por *variante* = ejercicio + agarre (`lib/variant.ts`: `sameVariant`, `occurrenceOf`, `gripsFor`). Comparar ejercicios siempre con `sameVariant`, no solo por `exerciseId`.
 - **Partes del músculo:** `REGIONS`/`REGION_FOCUS` en `coach/muscles.ts` (pecho superior/medio/inferior, deltoides, etc.); desglose orientativo en *Plan*, no puntúa.
 - **Temporizador de descanso** al marcar una serie; historial en calendario mensual con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
-- **Entrenador** (`/coach`): pestaña *Progreso* (doble progresión por ejercicio) y pestaña *Plan* (series semanales por músculo y criterios de cada rutina y de la semana). Sin nota 0–100: se muestra "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
-- **Ajustes:** objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar/importar copia JSON, recordatorio de copia.
+- **Entrenador** (`/coach`, pestaña en `?tab=`): *Resumen* (próximos pasos de `coach/summary.ts`, últimos 7 días y cuerpo hombre/mujer de `components/BodyMap.tsx` coloreado por valoración de cada músculo), *Ejercicios* (progresión agrupada por ejercicio+agarre con mini gráfica de 1RM) y *Plan* (series semanales por músculo, criterios con los cumplidos plegados y rutinas). Sin nota 0–100: "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
+- **Ajustes:** tus datos (figura hombre/mujer, peso corporal; opcionales), objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar/importar copia JSON, recordatorio de copia.
 
 ## Stack
 React 19 + TypeScript + Vite, Tailwind v4, Dexie (IndexedDB), react-router (`HashRouter`), vite-plugin-pwa, vitest + fake-indexeddb, oxlint.
@@ -57,5 +57,5 @@ Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → G
 - Hacer commit/push solo cuando Marc lo pida.
 
 ## Fuera de alcance / próximas fases
-Pendiente (solo si Marc lo pide): gráficas de evolución, calendario, peso corporal, supersets, calculadora de discos, modo oscuro,
+Pendiente (solo si Marc lo pide): supersets, calculadora de discos, modo oscuro,
 importar desde Hevy, y cuentas + sincronización en la nube. No proponer backend ni login por iniciativa propia.
