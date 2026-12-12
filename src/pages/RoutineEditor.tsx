@@ -12,6 +12,7 @@ import { rateRoutine } from '../coach/rating'
 import { VerdictChip } from '../components/coach'
 import { GRIP_LABEL, gripsFor } from '../lib/variant'
 import type { Grip } from '../db/types'
+import { ExerciseThumb } from '../components/ExerciseThumb'
 
 export default function RoutineEditor() {
   const { id } = useParams()
@@ -79,6 +80,7 @@ export default function RoutineEditor() {
         {routine.exercises.map((re, i) => (
           <Card key={re.id} className="p-3">
             <div className="flex items-center gap-2">
+              <ExerciseThumb exercise={exMap.get(re.exerciseId)} />
               <div className="flex-1 font-semibold text-accent">{exMap.get(re.exerciseId)?.name ?? 'Ejercicio borrado'}</div>
               <button className="px-1.5 text-muted disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Subir">
                 ↑

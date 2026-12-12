@@ -1,5 +1,6 @@
 import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { BottomNav } from './components/BottomNav'
+import { PhotosProvider } from './components/ExerciseThumb'
 import { useActiveWorkout } from './db/hooks'
 import ActiveWorkout from './pages/ActiveWorkout'
 import Coach from './pages/Coach'
@@ -57,7 +58,9 @@ function Shell() {
 export default function App() {
   return (
     <HashRouter>
-      <Shell />
+      <PhotosProvider>
+        <Shell />
+      </PhotosProvider>
     </HashRouter>
   )
 }

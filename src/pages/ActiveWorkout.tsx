@@ -28,6 +28,7 @@ import { RestTimer } from '../components/RestTimer'
 import { SET_GRID, SetRow } from '../components/SetRow'
 import { useConfirm } from '../components/confirm'
 import { CoachPill } from '../components/CoachPill'
+import { ExerciseThumb } from '../components/ExerciseThumb'
 import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
 
 type Menu =
@@ -216,7 +217,8 @@ export default function ActiveWorkout() {
           let n = 0
           return (
             <Card key={ex.id} className="overflow-hidden pb-3 pt-3">
-              <div className="flex items-center gap-2 px-4">
+              <div className="flex items-center gap-3 px-4">
+                <ExerciseThumb exercise={exMap.get(ex.exerciseId)} size="md" />
                 <h3 className="flex-1 text-[17px] font-bold tracking-tight">{variantName(exMap.get(ex.exerciseId)?.name ?? 'Ejercicio borrado', ex.grip)}</h3>
                 <button className="px-2 text-xl leading-none text-muted" onClick={() => setMenu({ kind: 'exercise', exIdx: i })} aria-label="Opciones">
                   ⋯

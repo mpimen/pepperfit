@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Exercise, Routine, Workout } from './types'
+import type { Exercise, ExercisePhoto, Routine, Workout } from './types'
 import { SEED_EXERCISES } from './seed-exercises'
 
 export interface SettingRow {
@@ -12,6 +12,7 @@ export type PepperDB = Dexie & {
   routines: EntityTable<Routine, 'id'>
   workouts: EntityTable<Workout, 'id'>
   settings: EntityTable<SettingRow, 'key'>
+  photos: EntityTable<ExercisePhoto, 'exerciseId'>
 }
 
 /** Añade los ejercicios del catálogo que no existan todavía (por id). */
@@ -38,6 +39,8 @@ export function createDb(name = 'pepperfit'): PepperDB {
     workouts: 'id, routineId, status, startedAt',
     settings: 'key',
   })
+  // v2: fotos propias de los ejercicios (una por ejercicio). Los datos existentes no cambian.
+  db.version(2).stores({ photos: 'exerciseId' })
   // Idempotente: crea el catálogo en una base nueva y añade los ejercicios que falten en una existente
   // (p. ej. máquinas añadidas en una versión posterior). Nunca pisa nombres editados por el usuario.
   db.on('ready', () => ensureSeedExercises(db))

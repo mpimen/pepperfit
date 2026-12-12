@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { deleteExercise } from '../db/repo'
@@ -10,6 +10,9 @@ import { GRIP_LABEL, type Variant } from '../lib/variant'
 import type { Grip } from '../db/types'
 import { ExerciseForm } from '../components/ExerciseForm'
 import { useConfirm } from '../components/confirm'
+import { ExerciseThumb, useHasOwnPhoto } from '../components/ExerciseThumb'
+import { removeExercisePhoto, setExercisePhoto } from '../db/repo'
+import { resizePhoto } from '../lib/photo'
 import { Button, Card, Empty, Header, Spinner } from '../components/ui'
 
 type Metric = 'weight' | 'rm'
@@ -24,6 +27,8 @@ export default function ExerciseDetail() {
   const [editing, setEditing] = useState(false)
   const [grip, setGrip] = useState<Grip | null | 'all'>('all')
   const [ask, dialog] = useConfirm()
+  const hasOwnPhoto = useHasOwnPhoto(id ?? '')
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const sessions = useMemo(() => {
     if (!workouts) return []
@@ -75,9 +80,40 @@ export default function ExerciseDetail() {
         }
       />
       <div className="space-y-4 p-4">
-        <p className="text-sm text-muted">
-          {ex.muscleGroup} · {ex.equipment}
-        </p>
+        <div className="flex items-center gap-4">
+          <ExerciseThumb exercise={ex} size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-muted">
+              {ex.muscleGroup} · {ex.equipment}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" className="!px-3 !py-1.5 text-sm" onClick={() => fileRef.current?.click()}>
+                {hasOwnPhoto ? 'Cambiar foto' : 'Añadir foto'}
+              </Button>
+              {hasOwnPhoto && (
+                <Button variant="secondary" className="!px-3 !py-1.5 text-sm" onClick={() => void removeExercisePhoto(ex.id)}>
+                  Quitar foto
+                </Button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                try {
+                  await setExercisePhoto(ex.id, await resizePhoto(file))
+                } catch {
+                  await ask({ title: 'No se pudo usar la foto', message: 'Prueba con otra imagen (JPG o PNG).', info: true })
+                }
+              }}
+            />
+          </div>
+        </div>
 
         {usedGrips.length > 1 && (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Agarre">

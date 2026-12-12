@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { MUSCLE_GROUPS, type Exercise } from '../db/types'
+import { ExerciseThumb } from './ExerciseThumb'
 
 function normalize(s: string) {
   return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -53,9 +54,7 @@ export function ExerciseList({
                 className={`flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left active:bg-field ${isSel ? 'bg-accent/10' : ''}`}
                 onClick={() => onSelect(e)}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-field text-sm font-bold text-ink-2">
-                  {e.name[0]}
-                </div>
+                <ExerciseThumb exercise={e} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{e.name}</div>
                   <div className="text-xs text-faint">

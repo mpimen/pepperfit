@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './schema'
-import { finishWorkout, newRoutineExercise, saveRoutine, startWorkoutFromRoutine } from './repo'
+import { exportAll, finishWorkout, importAll, newRoutineExercise, removeExercisePhoto, saveRoutine, setExercisePhoto, startWorkoutFromRoutine } from './repo'
 import type { Workout } from './types'
 
 const BENCH = 'ex-press-banca'
@@ -137,5 +137,52 @@ describe('catálogo de ejercicios', () => {
     const { SEED_EXERCISES } = await import('./seed-exercises')
     const ids = SEED_EXERCISES.map(([id]) => id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('copia de seguridad y fotos propias', () => {
+  const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: 'image/png' })
+
+  it('la copia v2 incluye las fotos propias y se restauran al importar', async () => {
+    await setExercisePhoto('bench-press', png)
+    const backup = await exportAll()
+    expect(backup.version).toBe(2)
+    expect(backup.photos).toHaveLength(1)
+    expect(backup.photos![0].dataUrl).toMatch(/^data:image\/png;base64,/)
+
+    await removeExercisePhoto('bench-press')
+    expect(await db.photos.count()).toBe(0)
+    await importAll(JSON.parse(JSON.stringify(backup)))
+    const back = await db.photos.get('bench-press')
+    expect(back?.blob.type).toBe('image/png')
+    expect(back?.blob.size).toBe(png.size)
+  })
+
+  it('una copia v1 (sin fotos) se importa y deja las fotos vacías', async () => {
+    await setExercisePhoto('squat', png)
+    const { photos: _photos, ...rest } = await exportAll()
+    await importAll({ ...rest, version: 1 })
+    expect(await db.photos.count()).toBe(0)
+    expect(await db.exercises.count()).toBeGreaterThan(0)
+  })
+
+  it('ignora fotos que no son imágenes válidas o de ejercicios que no existen', async () => {
+    const backup = await exportAll()
+    backup.photos = [
+      { exerciseId: 'bench-press', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=', updatedAt: 1 },
+      { exerciseId: 'bench-press', dataUrl: 'javascript:alert(1)', updatedAt: 1 },
+      { exerciseId: 'no-existe', dataUrl: 'data:image/png;base64,iVBORw0KGgo=', updatedAt: 1 },
+      { exerciseId: 'squat', dataUrl: 'data:image/png;base64,iVBORw0KGgo=', updatedAt: 1 },
+    ]
+    await importAll(JSON.parse(JSON.stringify(backup)))
+    expect((await db.photos.toArray()).map((p) => p.exerciseId)).toEqual(['squat'])
+  })
+
+  it('al borrar un ejercicio propio también se borra su foto', async () => {
+    await db.exercises.add({ id: 'mio', name: 'Mío', muscleGroup: 'Pecho', equipment: 'Otro', isCustom: true, createdAt: 0, updatedAt: 0 })
+    await setExercisePhoto('mio', png)
+    const { deleteExercise } = await import('./repo')
+    expect(await deleteExercise('mio')).toBe(true)
+    expect(await db.photos.get('mio')).toBeUndefined()
   })
 })

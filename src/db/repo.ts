@@ -7,6 +7,7 @@ import {
   DEFAULT_SETTINGS,
   type Equipment,
   type Exercise,
+  type ExercisePhoto,
   type Grip,
   type MuscleGroup,
   type Routine,
@@ -17,6 +18,7 @@ import {
   type WorkoutSet,
 } from './types'
 import { uid } from '../lib/id'
+import { blobToDataUrl, dataUrlToBlob } from '../lib/photo'
 import { previousSetsFor } from '../lib/suggestions'
 import { occurrenceOf, sameVariant, type Variant } from '../lib/variant'
 import { repRange } from '../coach/goals'
@@ -42,6 +44,7 @@ export async function deleteExercise(id: string): Promise<boolean> {
   const usedInRoutine = await db.routines.filter((r) => r.exercises.some((e) => e.exerciseId === id)).count()
   if (usedInWorkout + usedInRoutine > 0) return false
   await db.exercises.delete(id)
+  await db.photos.delete(id)
   return true
 }
 
@@ -318,27 +321,43 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
   await db.settings.put({ key, value })
 }
 
+// ---------- Fotos propias ----------
+
+export async function setExercisePhoto(exerciseId: string, blob: Blob) {
+  await db.photos.put({ exerciseId, blob, updatedAt: Date.now() })
+}
+
+export async function removeExercisePhoto(exerciseId: string) {
+  await db.photos.delete(exerciseId)
+}
+
 // ---------- Copia de seguridad ----------
 
 export interface BackupFile {
   app: 'pepperfit'
-  version: 1
+  /** 1 = sin fotos; 2 = con fotos propias (`photos`). Al importar se aceptan las dos. */
+  version: 1 | 2
   exportedAt: string
   exercises: Exercise[]
   routines: Routine[]
   workouts: Workout[]
+  /** fotos propias como imagen en base64 (solo versión 2) */
+  photos?: { exerciseId: string; dataUrl: string; updatedAt: number }[]
   settings: { key: string; value: unknown }[]
 }
 
 export async function exportAll(): Promise<BackupFile> {
   return {
     app: 'pepperfit',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     exercises: await db.exercises.toArray(),
     routines: await db.routines.toArray(),
     workouts: await db.workouts.toArray(),
     settings: await db.settings.toArray(),
+    photos: await Promise.all(
+      (await db.photos.toArray()).map(async (p) => ({ exerciseId: p.exerciseId, dataUrl: await blobToDataUrl(p.blob), updatedAt: p.updatedAt })),
+    ),
   }
 }
 
@@ -347,8 +366,16 @@ export async function importAll(data: unknown) {
   if (b?.app !== 'pepperfit' || !Array.isArray(b.exercises) || !Array.isArray(b.routines) || !Array.isArray(b.workouts)) {
     throw new Error('El archivo no es una copia de seguridad válida de PepperFit')
   }
-  await db.transaction('rw', [db.exercises, db.routines, db.workouts, db.settings], async () => {
-    await Promise.all([db.exercises.clear(), db.routines.clear(), db.workouts.clear(), db.settings.clear()])
+  // las fotos de una copia no son de fiar: solo se aceptan imágenes válidas (data URL jpeg/png/webp) de ejercicios de la copia
+  const ids = new Set(b.exercises.map((e) => e.id))
+  const photos: ExercisePhoto[] = []
+  for (const p of Array.isArray(b.photos) ? b.photos : []) {
+    const blob = dataUrlToBlob(p?.dataUrl)
+    if (blob && typeof p.exerciseId === 'string' && ids.has(p.exerciseId)) photos.push({ exerciseId: p.exerciseId, blob, updatedAt: Number(p.updatedAt) || Date.now() })
+  }
+  await db.transaction('rw', [db.exercises, db.routines, db.workouts, db.settings, db.photos], async () => {
+    await Promise.all([db.exercises.clear(), db.routines.clear(), db.workouts.clear(), db.settings.clear(), db.photos.clear()])
+    await db.photos.bulkPut(photos)
     await db.exercises.bulkPut(b.exercises!)
     await db.routines.bulkPut(b.routines!)
     await db.workouts.bulkPut(b.workouts!)

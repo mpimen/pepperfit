@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { db } from './schema'
 import { getFinishedWorkoutsDesc, getSettings } from './repo'
 import type { Exercise } from './types'
@@ -28,4 +28,12 @@ export function useActiveWorkout() {
 
 export function useSettings() {
   return useLiveQuery(getSettings, [])
+}
+
+/** Fotos propias como URLs de objeto (id de ejercicio → url). Se liberan al cambiar o al desmontar. */
+export function useCustomPhotoUrls(): Map<string, string> {
+  const rows = useLiveQuery(() => db.photos.toArray(), [])
+  const urls = useMemo(() => new Map((rows ?? []).map((p) => [p.exerciseId, URL.createObjectURL(p.blob)])), [rows])
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls])
+  return urls
 }

@@ -46,6 +46,13 @@ export interface Exercise extends Timestamps {
   isCustom: boolean
 }
 
+/** Foto propia de un ejercicio; tiene prioridad sobre la del catálogo. */
+export interface ExercisePhoto {
+  exerciseId: string
+  blob: Blob
+  updatedAt: number
+}
+
 export interface RoutineExercise {
   id: string
   exerciseId: string
