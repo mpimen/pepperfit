@@ -150,3 +150,20 @@ describe('partes hechas según el agarre', () => {
     expect(h[2].regions.Dorsal).toBeGreaterThan(h[1].regions.Dorsal ?? 0)
   })
 })
+
+describe('lo planificado sale de lo que haces de verdad', () => {
+  it('si en la rutina hiciste más series o añadiste ejercicios, la semana lo cuenta', () => {
+    const torso = routine('torso', [re('bench-press', 3)])
+    const s = (): WorkoutSet => ({ id: 's', type: 'normal', weightKg: 80, reps: 10, completed: true, previous: null })
+    const last: Workout = {
+      id: 'w', routineId: 'torso', name: '', status: 'finished', startedAt: 1, finishedAt: 2, notes: '', createdAt: 0, updatedAt: 0,
+      exercises: [
+        { id: 'a', exerciseId: 'bench-press', restSeconds: 90, notes: '', sets: [s(), s(), s(), s(), s(), { ...s(), type: 'warmup' }] },
+        { id: 'b', exerciseId: 'cable-crossover', restSeconds: 90, notes: '', sets: [s(), s()] },
+      ],
+    }
+    const plan = [{ routineId: 'torso', timesPerWeek: 2 }]
+    expect(rateWeek(plan, [torso], exMap, 'hipertrofia').muscles.find((m) => m.muscle === 'Pecho')!.sets).toBe(6)
+    expect(rateWeek(plan, [torso], exMap, 'hipertrofia', [last]).muscles.find((m) => m.muscle === 'Pecho')!.sets).toBe(14)
+  })
+})

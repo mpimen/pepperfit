@@ -1,6 +1,6 @@
 import type { Routine, WeekPlanItem, Workout } from '../db/types'
 import { dayKey, weekStart, weeklyStreak } from '../lib/calendar'
-import { effectivePlan } from './rating'
+import { effectivePlan, lastSessions, sessionVolume, workingSets } from './rating'
 
 export interface WeekProgress {
   /** entrenos hechos desde el lunes */
@@ -14,7 +14,6 @@ export interface WeekProgress {
   streak: number
 }
 
-const routineSets = (r: Routine | undefined) => r?.exercises.reduce((n, e) => n + e.sets, 0) ?? 0
 
 /** Esta semana: hecho frente a lo planificado (lo que muestran los anillos de Entrenar y del Entrenador). */
 export function weekProgress(finished: Workout[], routines: Routine[], plan: WeekPlanItem[], now: number): WeekProgress {
@@ -23,10 +22,13 @@ export function weekProgress(finished: Workout[], routines: Routine[], plan: Wee
   const byId = new Map(routines.map((r) => [r.id, r]))
   const sessions = items.reduce((n, p) => n + p.timesPerWeek, 0)
   const thisWeek = finished.filter((w) => w.startedAt >= from)
+  const last = lastSessions(finished)
+  // lo planificado de cada rutina = lo que hiciste la última vez (sin calentamiento), como en el Entrenador
+  const routineSets = (r: Routine | undefined) => (r ? sessionVolume(r, last.get(r.id), new Map()).sets : 0)
   return {
     workouts: thisWeek.length,
     sessions,
-    doneSets: thisWeek.reduce((n, w) => n + w.exercises.reduce((k, e) => k + e.sets.filter((s) => s.completed && s.type !== 'warmup').length, 0), 0),
+    doneSets: thisWeek.reduce((n, w) => n + w.exercises.reduce((k, e) => k + workingSets(e), 0), 0),
     plannedSets: items.reduce((n, p) => n + p.timesPerWeek * routineSets(byId.get(p.routineId)), 0),
     streak: sessions > 0 ? weeklyStreak(finished.map((w) => w.startedAt), sessions, now) : 0,
   }

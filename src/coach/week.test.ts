@@ -21,9 +21,11 @@ describe('semana', () => {
   const routines = [routine('A', 4), routine('B', 3), routine('C', 2)]
   const plan = [{ routineId: 'A', timesPerWeek: 2 }, { routineId: 'B', timesPerWeek: 1 }]
 
-  it('cuenta lo hecho desde el lunes sin calentamiento frente a lo planificado', () => {
+  it('cuenta lo hecho desde el lunes sin calentamiento frente a lo planificado (lo que hiciste la última vez)', () => {
     const p = weekProgress([workout('A', 8), workout('B', 3)], routines, plan, now)
-    expect(p).toMatchObject({ workouts: 1, sessions: 3, doneSets: 1, plannedSets: 11 })
+    // A: última vez 1 serie efectiva × 2; B: 1 × 1; C (sin entrenos, plantilla) no está en el plan
+    expect(p).toMatchObject({ workouts: 1, sessions: 3, doneSets: 1, plannedSets: 3 })
+    expect(weekProgress([], routines, plan, now).plannedSets).toBe(11) // sin entrenos: la plantilla
   })
 
   it('sin semana de referencia: la del plan a la que más sesiones le faltan; a igualdad, la que hace más tiempo', () => {

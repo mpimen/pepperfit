@@ -44,8 +44,8 @@ export default function Coach() {
   const [now] = useState(() => Date.now())
   const plan = useMemo(() => (routines && settings && finished ? weekPlanFor(settings.weekPlan, routines, finished, now) : null), [routines, settings, finished, now])
   const week = useMemo(
-    () => (routines && exMap && settings && plan ? rateWeek(plan.items, routines, exMap, settings.goal) : null),
-    [routines, exMap, settings, plan],
+    () => (routines && exMap && settings && plan ? rateWeek(plan.items, routines, exMap, settings.goal, finished!) : null),
+    [routines, exMap, settings, plan, finished],
   )
 
   const thisWeek = weekStart(now)
@@ -321,7 +321,7 @@ function WeekTab({ routines, week, done, plan, doneRegions, showChart }: Ctx) {
 
       <Card className="p-4">
         <h3 className="font-bold">Series semanales por músculo</h3>
-        <p className="mb-3 text-xs text-muted">Gris: planificadas en tus rutinas. Rojo: hechas esta semana. El calentamiento no cuenta.</p>
+        <p className="mb-3 text-xs text-muted">Gris: tu semana habitual (lo que hiciste la última vez en cada rutina × veces por semana). Rojo: hecho esta semana. El calentamiento no cuenta.</p>
         <MuscleBars muscles={week.muscles} range={week.range} done={done} doneRegions={doneRegions} onSelect={showChart} />
       </Card>
 

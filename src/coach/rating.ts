@@ -1,5 +1,5 @@
 import { weekStart } from '../lib/calendar'
-import type { Exercise, Goal, Routine, WeekPlanItem, Workout } from '../db/types'
+import type { Exercise, Goal, Routine, WeekPlanItem, Workout, WorkoutExercise } from '../db/types'
 import { GOALS } from './goals'
 import { MAJOR_MUSCLES, REGIONS, TRACKED_MUSCLES, exerciseProfile, exerciseRegions, type Region, type TrackedMuscle } from './muscles'
 
@@ -68,7 +68,7 @@ export function loggedMuscleSets(finished: Workout[], exMap: Map<string, Exercis
   for (const w of finished) {
     if (w.startedAt < from || w.startedAt >= to) continue
     for (const e of w.exercises) {
-      const n = e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0).length
+      const n = workingSets(e)
       if (!n) continue
       for (const [k, weight] of Object.entries(exerciseProfile(exMap.get(e.exerciseId), e.exerciseId).muscles) as [TrackedMuscle, number][]) m[k] += weight * n
     }
@@ -85,7 +85,7 @@ export function loggedRegionSets(finished: Workout[], exMap: Map<string, Exercis
   for (const w of finished) {
     if (w.startedAt < from || w.startedAt >= to) continue
     for (const e of w.exercises) {
-      const n = e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0).length
+      const n = workingSets(e)
       if (!n) continue
       for (const [r, weight] of Object.entries(exerciseRegions(exMap.get(e.exerciseId), e.exerciseId, e.grip)) as [Region, number][]) out[r] = (out[r] ?? 0) + weight * n
     }
@@ -234,7 +234,34 @@ export function effectivePlan(plan: WeekPlanItem[], routines: Routine[]): WeekPl
   return known.filter((p) => p.timesPerWeek > 0)
 }
 
-export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<string, Exercise>, goal: Goal): WeekRating {
+/** Series que cuentan en un entreno: completadas, sin calentamiento y con reps. */
+export function workingSets(e: WorkoutExercise): number {
+  return e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0).length
+}
+
+/** Último entreno terminado de cada rutina: lo que de verdad haces en ella (series y ejercicios añadidos incluidos). */
+export function lastSessions(finished: Workout[]): Map<string, Workout> {
+  const out = new Map<string, Workout>()
+  for (const w of finished) if (w.routineId && (out.get(w.routineId)?.startedAt ?? -Infinity) < w.startedAt) out.set(w.routineId, w)
+  return out
+}
+
+/** Volumen de una sesión de la rutina: el de su último entreno si existe; si nunca la hiciste, el de la plantilla. */
+export function sessionVolume(routine: Routine, last: Workout | undefined, exMap: Map<string, Exercise>): { muscles: MuscleSets; regions: RegionSets; sets: number } {
+  if (last && last.exercises.some((e) => workingSets(e) > 0))
+    return {
+      muscles: loggedMuscleSets([last], exMap, -Infinity, Infinity),
+      regions: loggedRegionSets([last], exMap, -Infinity, Infinity),
+      sets: last.exercises.reduce((n, e) => n + workingSets(e), 0),
+    }
+  return { muscles: routineMuscleSets(routine, exMap), regions: routineRegionSets(routine, exMap), sets: routine.exercises.reduce((n, e) => n + e.sets, 0) }
+}
+
+/**
+ * Valora la semana. Cada sesión del plan cuenta lo que hiciste la última vez en esa rutina (`finished`); sin entrenos
+ * de la rutina, su plantilla. Así lo planificado casa con lo que de verdad haces.
+ */
+export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<string, Exercise>, goal: Goal, finished: Workout[] = []): WeekRating {
   const cfg = GOALS[goal]
   const [lo, hi] = cfg.weeklySets
   const items = effectivePlan(plan, routines)
@@ -242,13 +269,15 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
   const total = emptyMuscles()
   const freq = emptyMuscles()
   const regionTotal: Partial<Record<Region, number>> = {}
+  const last = lastSessions(finished)
   let sessions = 0
   for (const it of items) {
     const r = byId.get(it.routineId)
     if (!r) continue
     sessions += it.timesPerWeek
-    const m = routineMuscleSets(r, exMap)
-    for (const [region, n] of Object.entries(routineRegionSets(r, exMap)) as [Region, number][])
+    const vol = sessionVolume(r, last.get(r.id), exMap)
+    const m = vol.muscles
+    for (const [region, n] of Object.entries(vol.regions) as [Region, number][])
       regionTotal[region] = (regionTotal[region] ?? 0) + n * it.timesPerWeek
     for (const k of TRACKED_MUSCLES) {
       total[k] += m[k] * it.timesPerWeek
