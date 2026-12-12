@@ -8,6 +8,7 @@ import {
   discardWorkout,
   finishWorkout,
   getActiveWorkout,
+  getFinishedWorkoutsDesc,
   newSetFor,
   routineDiffers,
   saveWorkout,
@@ -17,7 +18,9 @@ import type { SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/types'
 import { formatClock } from '../lib/format'
 import { unlockAudio } from '../lib/alert'
 import { loadRest, saveRest, type RestState } from '../lib/rest'
-import { workoutSetCount } from '../lib/stats'
+import { exerciseBests, workoutSetCount } from '../lib/stats'
+import { celebrateSet, type Celebration } from '../lib/celebrate'
+import confetti from 'canvas-confetti'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { RestTimer } from '../components/RestTimer'
 import { SET_GRID, SetRow } from '../components/SetRow'
@@ -52,6 +55,8 @@ export default function ActiveWorkout() {
   const [rest, setRestState] = useState<RestState | null>(loadRest)
   const [routineName, setRoutineName] = useState('')
   const [ask, dialog] = useConfirm()
+  const [finished, setFinished] = useState<Workout[] | null>(null)
+  const [cheer, setCheer] = useState<(Celebration & { id: number }) | null>(null)
   const settings = useSettings()
   const now = useNow()
   /** true tras un cambio del usuario; false al cargar y al terminar/descartar */
@@ -61,6 +66,15 @@ export default function ActiveWorkout() {
   useEffect(() => {
     getActiveWorkout().then((a) => (a ? setW(a) : navigate('/', { replace: true })))
   }, [navigate])
+
+  useEffect(() => {
+    getFinishedWorkoutsDesc().then(setFinished)
+  }, [])
+  useEffect(() => {
+    if (!cheer) return
+    const t = setTimeout(() => setCheer(null), 2500)
+    return () => clearTimeout(t)
+  }, [cheer])
 
   const update = useCallback((fn: (w: Workout) => Workout) => {
     setW((prev) => {
@@ -99,9 +113,19 @@ export default function ActiveWorkout() {
     const reps = set.reps ?? hint?.reps ?? null
     if (reps === null) return // nada que apuntar
     updateSet(i, s, { completed: true, weightKg, reps })
+    celebrate({ ...set, weightKg, reps }, ex.exerciseId)
     // el audio solo se puede desbloquear dentro de un gesto del usuario (iOS): este tap es el momento
     unlockAudio()
     if (ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds })
+  }
+
+  function celebrate(set: WorkoutSet, exerciseId: string) {
+    if (!finished) return
+    // las series ya hechas hoy también cuentan: el segundo 80 kg seguido no es otro récord
+    const c = celebrateSet(set, set.previous, exerciseBests([...finished, w!], exerciseId))
+    if (!c) return
+    setCheer({ ...c, id: Date.now() })
+    if (c.kind === 'pr') void confetti({ particleCount: 90, spread: 70, origin: { y: 0.7 }, disableForReducedMotion: true })
   }
 
   async function finish() {
@@ -130,6 +154,17 @@ export default function ActiveWorkout() {
   return (
     <div className={rest ? 'pb-28' : 'pb-8'}>
       {dialog}
+      {cheer && (
+        <div
+          key={cheer.id}
+          role="status"
+          className={`pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-50 mx-auto w-fit rounded-full px-4 py-2 text-sm font-semibold shadow-lg animate-[cheer_2.5s_ease-out_forwards] ${
+            cheer.kind === 'pr' ? 'bg-amber-400 text-amber-950' : 'bg-done text-white'
+          }`}
+        >
+          {cheer.text}
+        </div>
+      )}
       <Header
         title={
           <input

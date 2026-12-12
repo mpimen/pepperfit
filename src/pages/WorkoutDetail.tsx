@@ -5,7 +5,8 @@ import { db } from '../db/schema'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { createRoutineFromWorkout, deleteWorkout } from '../db/repo'
 import { formatDate, formatDuration, formatSet, formatVolume } from '../lib/format'
-import { exerciseBests, estimate1RM, workoutSetCount, workoutVolume } from '../lib/stats'
+import { exerciseBests, workoutSetCount, workoutVolume } from '../lib/stats'
+import { isPR } from '../lib/celebrate'
 import { useConfirm } from '../components/confirm'
 import { ActionList, Card, Header, Sheet, Spinner } from '../components/ui'
 
@@ -67,7 +68,6 @@ export default function WorkoutDetail() {
 
         {workout.exercises.map((e) => {
           const before = exerciseBests(all, e.exerciseId, workout.startedAt)
-          const firstTime = before.maxWeight === 0 && before.best1RM === 0
           let n = 0
           return (
             <Card key={e.id} className="p-4">
@@ -78,10 +78,7 @@ export default function WorkoutDetail() {
               <ul className="mt-2 space-y-1 text-sm">
                 {e.sets.map((s) => {
                   if (s.type !== 'warmup') n++
-                  const kg = s.weightKg ?? 0
-                  const reps = s.reps ?? 0
-                  const pr =
-                    !firstTime && s.type !== 'warmup' && (kg > before.maxWeight || estimate1RM(kg, reps) > before.best1RM + 0.01)
+                  const pr = isPR(s, before)
                   return (
                     <li key={s.id} className="flex items-center gap-3">
                       <span className="w-5 text-center font-semibold text-faint">{TYPE_SHORT[s.type] || n}</span>

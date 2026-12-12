@@ -19,7 +19,7 @@ import { uid } from '../lib/id'
 import { previousSetsFor } from '../lib/suggestions'
 import { repRange } from '../coach/goals'
 import { defaultIncrementKg, exerciseProfile } from '../coach/muscles'
-import { computeProgression, exerciseSessions, targetsForSetCount } from '../coach/progression'
+import { computeProgression, progressionHistory, targetsForSetCount } from '../coach/progression'
 
 // ---------- Ejercicios ----------
 
@@ -108,7 +108,7 @@ function buildWorkoutExercise(
   if (ctx.settings.progressionHints) {
     const exercise = ctx.exercises.get(exerciseId)
     const p = computeProgression({
-      sessions: exerciseSessions(finishedDesc, exerciseId, routineId, occurrence),
+      ...progressionHistory(finishedDesc, exerciseId, routineId, occurrence),
       repRange: repRange(ctx.settings.goal, re?.repsMin, re?.repsMax),
       incrementKg: incrementFor(exercise, exerciseId, re),
     })

@@ -58,3 +58,16 @@
 .safe-top {
   padding-top: env(safe-area-inset-top);
 }
+
+/* aviso de mejora al marcar una serie */
+@keyframes cheer {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  10%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cheer {
+    0%, 80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}

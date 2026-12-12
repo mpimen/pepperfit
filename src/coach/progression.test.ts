@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { computeProgression, sessionsWithoutImprovement, type Session } from './progression'
+import type { Workout, WorkoutSet } from '../db/types'
+import { computeProgression, progressionHistory, sessionsWithoutImprovement, type Session } from './progression'
 
 const s = (startedAt: number, sets: [number, number, number?][]): Session => ({
   startedAt,
@@ -93,5 +94,58 @@ describe('doble progresión', () => {
     const r = computeProgression({ sessions: [s(1, [[0, 12], [0, 12]])], repRange: [8, 12], incrementKg: null })
     expect(r.kind).toBe('bodyweight')
     expect(r.targets[0].reps).toBe(13)
+  })
+
+  it('por debajo del mínimo del rango: consolidar el peso, sin pedir +1 rep', () => {
+    const r = computeProgression({ sessions: [s(2, [[82.5, 7], [82.5, 6]]), s(1, [[80, 10], [80, 10]])], repRange: [8, 12], incrementKg: 2.5 })
+    expect(r.kind).toBe('hold')
+    expect(r.targets).toEqual([{ weightKg: 82.5, reps: 8 }, { weightKg: 82.5, reps: 8 }])
+  })
+
+  it('dos sesiones seguidas sin llegar al mínimo: vuelve al peso anterior', () => {
+    const sessions = [s(3, [[82.5, 7]]), s(2, [[82.5, 6]]), s(1, [[80, 10]])]
+    const r = computeProgression({ sessions, repRange: [8, 12], incrementKg: 2.5 })
+    expect(r.kind).toBe('deload')
+    expect(r.targets[0].weightKg).toBe(80)
+  })
+
+  it('tope del rango al fallo (RIR 0–1): sube peso empezando por el mínimo del rango', () => {
+    const r = computeProgression({ sessions: [s(1, [[80, 12, 0], [80, 12, 1]])], repRange: [8, 12], incrementKg: 2.5 })
+    expect(r.kind).toBe('increase')
+    expect(r.targets[0]).toEqual({ weightKg: 82.5, reps: 8 })
+  })
+
+  it('historial de otra rutina: solo referencia, sin progresión', () => {
+    const r = computeProgression({ sessions: [s(1, [[80, 12]])], repRange: [8, 12], incrementKg: 2.5, reference: true })
+    expect(r.kind).toBe('new')
+    expect(r.targets[0]).toEqual({ weightKg: 80, reps: 12 })
+  })
+})
+
+describe('historial para progresar', () => {
+  const set = (weightKg: number, reps: number, extra: Partial<WorkoutSet> = {}): WorkoutSet => ({
+    id: 'x', type: 'normal', weightKg, reps, completed: true, previous: null, ...extra,
+  })
+  const w = (startedAt: number, routineId: string | null, sets: WorkoutSet[]): Workout => ({
+    id: String(startedAt), routineId, name: '', status: 'finished', startedAt, finishedAt: startedAt, notes: '',
+    exercises: [{ id: 'e', exerciseId: 'bench', restSeconds: 90, notes: '', sets }], createdAt: 0, updatedAt: 0,
+  })
+
+  it('solo usa la misma rutina; las otras no cuentan', () => {
+    const finished = [w(3, 'B', [set(60, 8)]), w(2, 'A', [set(80, 10)]), w(1, 'A', [set(77.5, 10)])]
+    const h = progressionHistory(finished, 'bench', 'A')
+    expect(h.reference).toBe(false)
+    expect(h.sessions.map((x) => x.startedAt)).toEqual([2, 1])
+  })
+
+  it('sin sesiones en la rutina: usa cualquier entreno como referencia', () => {
+    const h = progressionHistory([w(3, 'B', [set(60, 8)])], 'bench', 'A')
+    expect(h.reference).toBe(true)
+    expect(h.sessions).toHaveLength(1)
+  })
+
+  it('serie al fallo cuenta como RIR 0 y el calentamiento no cuenta', () => {
+    const h = progressionHistory([w(1, 'A', [set(40, 10, { type: 'warmup' }), set(80, 8, { type: 'failure' })])], 'bench', 'A')
+    expect(h.sessions[0].sets).toEqual([{ weightKg: 80, reps: 8, rir: 0 }])
   })
 })

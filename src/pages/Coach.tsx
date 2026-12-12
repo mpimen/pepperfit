@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { GOALS, repRange } from '../coach/goals'
 import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
-import { computeProgression, exerciseSessions, KIND_LABEL, sessionScore, type ProgressionResult } from '../coach/progression'
+import { computeProgression, KIND_LABEL, progressionHistory, sessionScore, type ProgressionResult } from '../coach/progression'
 import { effectivePlan, rateRoutine, rateWeek, type WeekMuscle } from '../coach/rating'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
@@ -90,7 +90,8 @@ function WeekTab({ routines, exMap, settings }: Ctx) {
       </Card>
 
       <Card className="p-4">
-        <h3 className="mb-3 font-bold">Series semanales por músculo</h3>
+        <h3 className="font-bold">Series semanales por músculo</h3>
+        <p className="mb-3 text-xs text-muted">Series de trabajo planificadas en tus rutinas; el calentamiento no cuenta.</p>
         <MuscleBars muscles={week.muscles} range={week.range} />
       </Card>
 
@@ -177,8 +178,9 @@ function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
         const occ = seen.get(re.exerciseId) ?? 0
         seen.set(re.exerciseId, occ + 1)
         const ex = exMap.get(re.exerciseId)
-        const sessions = exerciseSessions(finished, re.exerciseId, r.id, occ)
-        const p = computeProgression({ sessions, repRange: repRange(settings.goal, re.repsMin, re.repsMax), incrementKg: incrementFor(ex, re.exerciseId, re) })
+        const history = progressionHistory(finished, re.exerciseId, r.id, occ)
+        const sessions = history.reference ? [] : history.sessions
+        const p = computeProgression({ ...history, repRange: repRange(settings.goal, re.repsMin, re.repsMax), incrementKg: incrementFor(ex, re.exerciseId, re) })
         const scores = sessions.map(sessionScore)
         const best = scores.length ? scores[0] : null
         const old = scores[Math.min(scores.length - 1, 4)]
@@ -192,15 +194,16 @@ function ProgressTab({ routines, exMap, settings, finished }: Ctx) {
   const groups: { kinds: ProgressionKind[]; title: string; hint: string }[] = [
     { kinds: ['increase', 'bodyweight'], title: 'Listos para subir', hint: 'Has completado el rango: toca más carga.' },
     { kinds: ['reps'], title: 'Progresando', hint: 'Mismo peso, suma repeticiones.' },
+    { kinds: ['hold', 'deload'], title: 'A consolidar', hint: 'No llegaste al mínimo del rango: repite el peso o vuelve al anterior.' },
     { kinds: ['stalled'], title: 'Estancados', hint: 'Llevan 3 sesiones o más sin mejorar su mejor marca.' },
-    { kinds: ['new'], title: 'Sin datos aún', hint: 'Entrena la rutina para tener referencia.' },
+    { kinds: ['new'], title: 'Sin datos aún', hint: 'Entrena la rutina para tener referencia (cada rutina progresa por separado).' },
   ]
 
   return (
     <div className="space-y-4 px-4 pb-4 pt-1">
       <Card className="p-4 text-sm text-muted">
         <b className="text-ink">Doble progresión:</b> mantén el peso y suma repeticiones hasta llegar al tope del rango en todas las series; entonces sube peso y las repeticiones bajan un poco.
-        Si anotas las reps en reserva y todas las series fueron fáciles (3+), te propone subir antes. Durante el entreno verás el objetivo de cada serie en gris.
+        Si anotas las reps en reserva y todas las series fueron fáciles (3+), te propone subir antes; si no llegas al mínimo, a consolidar o volver al peso anterior. Cada rutina progresa por separado, porque el orden y la fatiga cambian. Durante el entreno verás el objetivo de cada serie en gris.
         {!settings.progressionHints && (
           <span className="mt-2 block text-amber-700">
             Los objetivos en el entreno están desactivados.{' '}

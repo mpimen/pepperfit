@@ -80,7 +80,7 @@ export interface WorkoutSet {
   target?: SetSuggestion | null
 }
 
-export type ProgressionKind = 'increase' | 'reps' | 'stalled' | 'deload' | 'new' | 'bodyweight'
+export type ProgressionKind = 'increase' | 'reps' | 'hold' | 'stalled' | 'deload' | 'new' | 'bodyweight'
 
 export interface CoachHint {
   kind: ProgressionKind

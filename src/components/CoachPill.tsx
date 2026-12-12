@@ -4,6 +4,7 @@ export const KIND_STYLE: Record<ProgressionKind, string> = {
   increase: 'bg-done-soft text-emerald-700',
   bodyweight: 'bg-done-soft text-emerald-700',
   reps: 'bg-sky-50 text-sky-700',
+  hold: 'bg-amber-50 text-amber-700',
   stalled: 'bg-amber-50 text-amber-700',
   deload: 'bg-violet-50 text-violet-700',
   new: 'bg-field text-muted',
