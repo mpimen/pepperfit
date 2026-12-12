@@ -4,9 +4,9 @@ import { formatSets, verdictTone } from '../coach/rating'
 import type { WeekMuscle } from '../coach/rating'
 
 const TONE = {
-  good: { ring: 'stroke-done', text: 'text-emerald-700', bg: 'bg-done-soft' },
-  warn: { ring: 'stroke-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' },
-  bad: { ring: 'stroke-accent', text: 'text-red-700', bg: 'bg-red-50' },
+  good: { ring: 'stroke-done', text: 'text-good', bg: 'bg-done-soft' },
+  warn: { ring: 'stroke-warn-fill', text: 'text-warn', bg: 'bg-warn-soft' },
+  bad: { ring: 'stroke-accent', text: 'text-bad', bg: 'bg-bad-soft' },
 }
 
 /** "N de M criterios cumplidos" en anillo: el número se explica en la lista de criterios de debajo. */
@@ -44,9 +44,9 @@ export function VerdictChip({ verdict }: { verdict: Verdict }) {
 
 const ICON: Record<Finding['level'], string> = { good: '✓', warn: '!', bad: '✕', info: 'i' }
 const ICON_CLS: Record<Finding['level'], string> = {
-  good: 'bg-done-soft text-emerald-700',
-  warn: 'bg-amber-50 text-amber-700',
-  bad: 'bg-red-50 text-red-700',
+  good: 'bg-done-soft text-good',
+  warn: 'bg-warn-soft text-warn',
+  bad: 'bg-bad-soft text-bad',
   info: 'bg-field text-muted',
 }
 const ORDER: Record<Finding['level'], number> = { bad: 0, warn: 1, good: 2, info: 3 }
@@ -92,7 +92,7 @@ export function FindingList({ findings }: { findings: Finding[] }) {
       )}
       {met.length > 0 && (
         <div>
-          <button className="text-sm font-semibold text-emerald-700" aria-expanded={showMet} onClick={() => setShowMet(!showMet)}>
+          <button className="text-sm font-semibold text-good" aria-expanded={showMet} onClick={() => setShowMet(!showMet)}>
             ✓ {met.length} {met.length === 1 ? 'cumplido' : 'cumplidos'} {showMet ? '▴' : '▾'}
           </button>
           {showMet && (
@@ -120,14 +120,14 @@ export function FindingList({ findings }: { findings: Finding[] }) {
 
 const STATUS = {
   none: { label: 'Nada', cls: 'text-faint' },
-  low: { label: 'Bajo', cls: 'text-amber-700' },
-  ok: { label: 'En rango', cls: 'text-emerald-700' },
-  high: { label: 'Alto', cls: 'text-red-700' },
+  low: { label: 'Bajo', cls: 'text-warn' },
+  ok: { label: 'En rango', cls: 'text-good' },
+  high: { label: 'Alto', cls: 'text-bad' },
 }
 
 /** Etiqueta de la barra: en los músculos principales, la misma valoración que el criterio y el cuerpo. */
 function barStatus(m: WeekMuscle) {
-  if (m.level === 'bad') return { label: m.sets === 0 ? 'Nada' : 'Muy bajo', cls: 'text-red-700' }
+  if (m.level === 'bad') return { label: m.sets === 0 ? 'Nada' : 'Muy bajo', cls: 'text-bad' }
   return STATUS[m.status]
 }
 
@@ -161,7 +161,7 @@ export function MuscleBars({
             <span className="truncate text-sm font-medium text-ink-2">{m.muscle}</span>
             <div className="relative h-3.5 rounded-full bg-field">
               {range && <div className="absolute inset-y-0 rounded-sm bg-done/15" style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }} />}
-              <div className="absolute inset-y-0 left-0 rounded-full bg-slate-600" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0 }} />
+              <div className="absolute inset-y-0 left-0 rounded-full bg-muted" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0 }} />
               {done && (
                 <div
                   className="absolute -bottom-1.5 left-0 h-1 rounded-full bg-accent"

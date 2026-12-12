@@ -24,7 +24,7 @@ export function ExerciseThumb({
 }) {
   const src = useContext(PhotosContext).get(exercise?.id ?? '')
   const [failed, setFailed] = useState<string | null>(null)
-  const box = `${SIZE[size]} shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-line ${className}`
+  const box = `${SIZE[size]} shrink-0 overflow-hidden rounded-xl bg-card ring-1 ring-line ${className}`
   if (src && failed !== src) {
     return <img src={src} alt="" loading="lazy" decoding="async" className={`${box} object-cover`} onError={() => setFailed(src)} />
   }

@@ -11,11 +11,11 @@ export interface BodyMuscle {
 
 /** Colores por valoración; `info` (músculos opcionales) en azul si se trabajan y gris si no. */
 export const LEVEL_FILL: Record<Finding['level'] | 'none', string> = {
-  good: '#12b76a',
-  warn: '#f5a524',
-  bad: '#f04438',
-  info: '#84caff',
-  none: '#d0d5dd',
+  good: 'var(--color-level-good)',
+  warn: 'var(--color-level-warn)',
+  bad: 'var(--color-level-bad)',
+  info: 'var(--color-level-info)',
+  none: 'var(--color-level-none)',
 }
 
 export function muscleFill(m: BodyMuscle | undefined): string {
@@ -51,7 +51,7 @@ function Bar({ s, a, b, w, fill }: { s: Side; a: [number, number]; b: [number, n
   return <line x1={X(s, a[0])} y1={a[1]} x2={X(s, b[0])} y2={b[1]} stroke={fill} strokeWidth={w} strokeLinecap="round" />
 }
 
-export function Silhouette({ b, sex, tone = '#e9ecf1' }: { b: Shape; sex: BodySex; tone?: string }) {
+export function Silhouette({ b, sex, tone = 'var(--color-body)' }: { b: Shape; sex: BodySex; tone?: string }) {
   const c = tone
   const torso = `M${X(-1, b.sh - 8)},50 L${X(1, b.sh - 8)},50 C${X(1, b.sh)},52 ${X(1, b.chest + 2)},68 ${X(1, b.chest)},92
     C${X(1, b.chest - 3)},120 ${X(1, b.waist)},140 ${X(1, b.waist)},152 C${X(1, b.waist)},162 ${X(1, b.hip)},170 ${X(1, b.hip)},186
@@ -59,7 +59,7 @@ export function Silhouette({ b, sex, tone = '#e9ecf1' }: { b: Shape; sex: BodySe
     C${X(-1, b.chest + 2)},68 ${X(-1, b.sh)},52 ${X(-1, b.sh - 8)},50 Z`
   return (
     <g>
-      {sex === 'mujer' && <path d={`M${CX - 15},28 C${CX - 17},6 ${CX + 17},6 ${CX + 15},28 L${CX + 17},46 L${CX - 17},46 Z`} fill="#d7dce3" />}
+      {sex === 'mujer' && <path d={`M${CX - 15},28 C${CX - 17},6 ${CX + 17},6 ${CX + 15},28 L${CX + 17},46 L${CX - 17},46 Z`} fill="var(--color-body-hair)" />}
       <ellipse cx={CX} cy={26} rx={12.5} ry={15.5} fill={c} />
       <rect x={CX - 6.5} y={36} width={13} height={18} rx={4} fill={c} />
       <path d={torso} fill={c} />

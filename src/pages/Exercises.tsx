@@ -13,9 +13,10 @@ export default function Exercises() {
   return (
     <div className="flex h-[calc(100dvh-4.5rem)] flex-col">
       <Header
+        large
         title="Ejercicios"
         right={
-          <button className="font-semibold text-accent" onClick={() => setCreating(true)}>
+          <button className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent" onClick={() => setCreating(true)}>
             + Crear
           </button>
         }

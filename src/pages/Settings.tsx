@@ -1,3 +1,4 @@
+import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
 import { useRef, useState } from 'react'
 import { useSettings } from '../db/hooks'
 import { exportAll, importAll, setSetting } from '../db/repo'
@@ -6,9 +7,10 @@ import { GOALS } from '../coach/goals'
 import { backupLabel, deliverBackup } from '../lib/backup'
 import type { Goal } from '../db/types'
 import { useConfirm } from '../components/confirm'
-import { Button, Card, Header, Spinner } from '../components/ui'
+import { Button, Card, Header, Segmented, Spinner } from '../components/ui'
 
 export default function Settings() {
+  const [theme, setTheme] = useState<ThemePref>(getThemePref)
   const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -47,7 +49,7 @@ export default function Settings() {
   return (
     <>
       {dialog}
-      <Header title="Ajustes" />
+      <Header large title="Ajustes" />
       <div className="space-y-4 p-4">
         <Card className="p-4">
           <label className="flex items-center justify-between gap-3">
@@ -67,6 +69,23 @@ export default function Settings() {
           <p className="mt-2 text-xs text-faint">Se aplica a los ejercicios nuevos que añadas. Unidades: kg.</p>
         </Card>
 
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <span>
+            <h2 className="font-semibold">Apariencia</h2>
+            <span className="block text-xs text-faint">«Sistema» sigue el modo claro u oscuro del móvil.</span>
+          </span>
+          <Segmented
+            label="Tema"
+            value={theme}
+            onChange={(v) => (setTheme(v), setThemePref(v))}
+            options={[
+              { value: 'system', label: 'Sistema' },
+              { value: 'light', label: 'Claro' },
+              { value: 'dark', label: 'Oscuro' },
+            ]}
+          />
+        </Card>
+
         <Card className="space-y-3 p-4">
           <div>
             <h2 className="font-semibold">Tus datos</h2>
@@ -77,18 +96,15 @@ export default function Settings() {
               Figura
               <span className="block text-xs text-faint">Solo para el dibujo del cuerpo en el Entrenador.</span>
             </span>
-            <div className="flex shrink-0 rounded-lg bg-field p-0.5 text-sm font-semibold" role="group" aria-label="Figura">
-              {(['hombre', 'mujer'] as const).map((x) => (
-                <button
-                  key={x}
-                  aria-pressed={settings.sex === x}
-                  className={`rounded-md px-3 py-1 ${settings.sex === x ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
-                  onClick={() => setSetting('sex', settings.sex === x ? null : x)}
-                >
-                  {x === 'hombre' ? 'Hombre' : 'Mujer'}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Figura"
+              value={settings.sex}
+              onChange={(x) => setSetting('sex', settings.sex === x ? null : x)}
+              options={[
+                { value: 'hombre', label: 'Hombre' },
+                { value: 'mujer', label: 'Mujer' },
+              ]}
+            />
           </div>
           <label className="flex items-center justify-between gap-3">
             <span>

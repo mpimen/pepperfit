@@ -122,7 +122,7 @@ export default function ExerciseDetail() {
               <button
                 key={g ?? 'none'}
                 onClick={() => setGrip(g)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${grip === g ? 'bg-ink text-white' : 'bg-field text-ink-2'}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${grip === g ? 'bg-iron text-iron-ink' : 'bg-field text-ink-2'}`}
               >
                 {g === 'all' ? 'Todos los agarres' : g ? GRIP_LABEL[g] : 'Sin indicar'}
               </button>

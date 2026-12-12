@@ -71,7 +71,7 @@ export function MonthCalendar({
                   onClick={() => onSelect(isSel ? null : key)}
                   className={`relative grid h-10 w-10 place-items-center rounded-full text-[15px] tabular-nums transition ${
                     isSel
-                      ? 'bg-ink font-semibold text-white'
+                      ? 'bg-iron font-semibold text-iron-ink'
                       : count
                         ? 'bg-accent font-semibold text-white active:bg-accent-strong'
                         : isToday

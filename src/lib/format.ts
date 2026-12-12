@@ -55,3 +55,15 @@ export function formatRepRange(min: number | null | undefined, max: number | nul
   if (min == null || max == null || min === max) return `${min ?? max} reps`
   return `${min}–${max} reps`
 }
+
+/** "hoy", "ayer", "hace 3 días" (por días de calendario). */
+export function agoLabel(ts: number, now: number): string {
+  const day = (t: number) => {
+    const d = new Date(t)
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  }
+  const n = Math.round((day(now) - day(ts)) / 86_400_000)
+  if (n <= 0) return 'hoy'
+  if (n === 1) return 'ayer'
+  return `hace ${n} días`
+}

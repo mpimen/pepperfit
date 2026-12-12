@@ -42,9 +42,9 @@ export function NumInput({
 
 const TYPE_LABEL: Record<WorkoutSet['type'], { short: string; cls: string }> = {
   normal: { short: '', cls: 'text-ink' },
-  warmup: { short: 'C', cls: 'text-amber-600' },
-  dropset: { short: 'D', cls: 'text-violet-600' },
-  failure: { short: 'F', cls: 'text-red-600' },
+  warmup: { short: 'C', cls: 'text-warn' },
+  dropset: { short: 'D', cls: 'text-drop' },
+  failure: { short: 'F', cls: 'text-bad' },
 }
 
 export const SET_GRID = 'grid grid-cols-[2.25rem_1fr_4.5rem_4rem_2.75rem] items-center gap-2'
@@ -62,7 +62,7 @@ function RirChips({ value, onChange }: { value: number | null | undefined; onCha
           aria-pressed={value === v}
           aria-label={v === 3 ? '3 o más repeticiones en reserva' : `${v} repeticiones en reserva`}
           className={`h-7 min-w-9 rounded-lg px-2 text-sm font-semibold transition active:scale-90 ${
-            value === v ? 'bg-ink text-white' : 'bg-card text-muted ring-1 ring-line'
+            value === v ? 'bg-iron text-iron-ink' : 'bg-card text-muted ring-1 ring-line'
           }`}
           onClick={() => onChange(value === v ? null : v)}
         >

@@ -54,7 +54,7 @@ export function useConfirm(): readonly [
   }
 
   const dialog = pending && (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px]" onClick={() => close(false)}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim backdrop-blur-[2px]" onClick={() => close(false)}>
       <div
         role="dialog"
         aria-modal="true"

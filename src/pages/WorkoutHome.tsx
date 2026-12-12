@@ -6,7 +6,10 @@ import { deleteRoutine, saveRoutine, startEmptyWorkout, startWorkoutFromRoutine 
 import type { Routine } from '../db/types'
 import { uid } from '../lib/id'
 import { useConfirm } from '../components/confirm'
-import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
+import { ActionList, Button, Card, Empty, Header, IronCard, Sheet, Spinner } from '../components/ui'
+import { ProgressRings } from '../components/ProgressRings'
+import { nextRoutine, weekProgress } from '../coach/week'
+import { agoLabel } from '../lib/format'
 
 export default function WorkoutHome() {
   const routines = useRoutines()
@@ -19,6 +22,9 @@ export default function WorkoutHome() {
   const [menu, setMenu] = useState<Routine | null>(null)
   const [blocked, setBlocked] = useState(false)
   const [ask, dialog] = useConfirm()
+  const [now] = useState(() => Date.now())
+  const next = routines && finished && settings ? nextRoutine(routines, settings.weekPlan, finished, now) : null
+  const week = routines && finished && settings ? weekProgress(finished, routines, settings.weekPlan, now) : null
 
   async function start(routineId?: string) {
     if (active) {
@@ -33,28 +39,57 @@ export default function WorkoutHome() {
   return (
     <>
       {dialog}
-      <Header title="Entrenar" />
+      <Header large title="Entrenar" />
       <div className="space-y-6 p-4">
         {remindBackup && (
-          <Link to="/settings" className="block rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
+          <Link to="/settings" className="block rounded-2xl bg-warn-soft p-4 text-sm text-warn">
             <b>Haz una copia de seguridad.</b> Tus entrenos solo están en este dispositivo; exporta una copia en Ajustes para no perderlos.
           </Link>
         )}
+        {next && (
+          <IronCard className="p-5 pl-6">
+            <div className="text-xs font-semibold uppercase tracking-wider text-iron-ink/60">Hoy toca</div>
+            <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-[-0.02em]">{next.routine.name || 'Sin nombre'}</h2>
+            <p className="mt-0.5 text-sm text-iron-ink/70">
+              {next.routine.exercises.length} ejercicios · {next.routine.exercises.reduce((n, e) => n + e.sets, 0)} series
+              {next.lastAt !== null && ` · ${agoLabel(next.lastAt, now)}`}
+            </p>
+            <Button className="mt-4 w-full" onClick={() => start(next.routine.id)}>
+              ▶ Empezar
+            </Button>
+          </IronCard>
+        )}
+
+        {week && week.sessions > 0 && (
+          <Card className="p-4">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 className="font-bold tracking-tight">Esta semana</h2>
+              {week.streak > 0 && <span className="text-sm font-semibold text-accent">🔥 {week.streak} {week.streak === 1 ? 'semana' : 'semanas'}</span>}
+            </div>
+            <ProgressRings
+              rings={[
+                { value: week.workouts / week.sessions, color: 'var(--color-accent)', label: <><b className="tabular-nums">{week.workouts}/{week.sessions}</b> entrenos</> },
+                { value: week.plannedSets ? week.doneSets / week.plannedSets : 0, color: 'var(--color-done)', label: <><b className="tabular-nums">{week.doneSets}/{week.plannedSets}</b> series</> },
+              ]}
+            />
+          </Card>
+        )}
+
         <button
-          className="flex w-full items-center gap-4 rounded-2xl bg-gradient-to-br from-accent to-orange-500 p-5 text-left text-white shadow-lg shadow-accent/25 transition active:scale-[0.99]"
+          className="flex w-full items-center gap-4 rounded-2xl bg-card p-4 text-left ring-1 ring-line transition active:scale-[0.99] active:bg-field"
           onClick={() => start()}
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-2xl">+</span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-2xl font-bold text-accent">+</span>
           <span>
-            <span className="block text-lg font-bold">Entreno rápido</span>
-            <span className="block text-sm text-white/85">Empieza sin rutina y añade ejercicios sobre la marcha</span>
+            <span className="block font-bold">Entreno rápido</span>
+            <span className="block text-sm text-muted">Sin rutina; añade ejercicios sobre la marcha</span>
           </span>
         </button>
 
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-xl font-bold tracking-tight">Mis rutinas</h2>
-            <Link to="/routines/new" className="rounded-full bg-accent/10 px-3 py-1.5 text-sm font-semibold text-accent">
+            <Link to="/routines/new" className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent">
               + Nueva rutina
             </Link>
           </div>

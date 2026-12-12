@@ -13,7 +13,7 @@ import { exerciseBests, summarizeWorkout, workoutSetCount, workoutVolume } from 
 import { isPR } from '../lib/celebrate'
 import { sameVariant, variantName } from '../lib/variant'
 import { useConfirm } from '../components/confirm'
-import { ActionList, Card, Header, Sheet, Spinner } from '../components/ui'
+import { ActionList, Card, Header, IronCard, Sheet, Spinner, Stat } from '../components/ui'
 
 const TYPE_SHORT = { warmup: 'C', dropset: 'D', failure: 'F', normal: '' } as const
 
@@ -71,23 +71,14 @@ export default function WorkoutDetail() {
         {params.get('resumen') && <FinishedBanner summary={summarizeWorkout(workout, all)} exMap={exMap} routineName={workout.name} onClose={() => setParams({}, { replace: true })} />}
         <div>
           <p className="text-sm text-muted first-letter:uppercase">{formatDate(workout.startedAt)}</p>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <Card className="p-2">
-              <div className="text-xs text-faint">Duración</div>
-              <div className="font-semibold">{formatDuration((workout.finishedAt ?? workout.startedAt) - workout.startedAt)}</div>
-            </Card>
-            <Card className="p-2">
-              <div className="text-xs text-faint">Volumen</div>
-              <div className="font-semibold">{formatVolume(workoutVolume(workout))}</div>
-            </Card>
-            <Card className="p-2">
-              <div className="text-xs text-faint">Series</div>
-              <div className="font-semibold">{workoutSetCount(workout)}</div>
-            </Card>
-          </div>
+          <Card className="mt-2 grid grid-cols-3 divide-x divide-line py-3 text-center">
+            <Stat label="Duración" value={formatDuration((workout.finishedAt ?? workout.startedAt) - workout.startedAt)} />
+            <Stat label="Volumen" value={formatVolume(workoutVolume(workout))} />
+            <Stat label="Series" value={workoutSetCount(workout)} />
+          </Card>
         </div>
 
-        {draft && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Corrige kg y reps; se guarda al momento y recalcula tus récords y la progresión.</p>}
+        {draft && <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">Corrige kg y reps; se guarda al momento y recalcula tus récords y la progresión.</p>}
 
         {shown.exercises.map((e) => {
           const before = exerciseBests(all, (x) => sameVariant(x, e), workout.startedAt)
@@ -119,14 +110,14 @@ export default function WorkoutDetail() {
                               <NumInput value={s.reps} placeholder="reps" done={false} onChange={(v) => change(editSet(draft, e.id, s.id, { reps: v }))} />
                             </div>
                           </div>
-                          <button className="px-2 text-red-600" aria-label="Borrar serie" onClick={() => change(removeSet(draft, e.id, s.id))}>
+                          <button className="px-2 text-bad" aria-label="Borrar serie" onClick={() => change(removeSet(draft, e.id, s.id))}>
                             ✕
                           </button>
                         </>
                       ) : (
                         <>
                           <span className="flex-1">{formatSet(s)}</span>
-                          {pr && <span className="text-xs text-amber-600">🏆 PR</span>}
+                          {pr && <span className="text-xs text-warn">🏆 PR</span>}
                         </>
                       )}
                     </li>
@@ -187,25 +178,28 @@ function FinishedBanner({
 }) {
   const pct = summary.volumeChangePct
   return (
-    <Card className="border border-done/30 bg-done-soft p-4">
+    <IronCard className="p-5 pl-6">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-lg font-bold tracking-tight">🎉 Entreno terminado</h2>
-        <button className="px-1 text-muted" onClick={onClose} aria-label="Cerrar">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-iron-ink/60">Entreno terminado</div>
+          <h2 className="mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{summary.prs.length > 0 ? '¡Nuevos récords! 🏆' : 'Buen trabajo 💪'}</h2>
+        </div>
+        <button className="px-1 text-iron-ink/60" onClick={onClose} aria-label="Cerrar">
           ✕
         </button>
       </div>
       {summary.prs.length > 0 && (
-        <p className="mt-2 text-sm font-semibold text-amber-700">
+        <p className="mt-3 text-sm font-semibold text-warn-fill">
           🏆 {summary.prs.length} {summary.prs.length === 1 ? 'récord' : 'récords'}: {summary.prs.map((e) => variantName(workoutExerciseName(e, exMap), e.grip)).join(', ')}
         </p>
       )}
       {pct !== null && Math.abs(pct) >= 0.5 && (
-        <p className={`mt-1 text-sm ${pct > 0 ? 'font-semibold text-emerald-700' : 'text-muted'}`}>
+        <p className={`mt-1 text-sm ${pct > 0 ? 'font-semibold text-iron-good' : 'text-iron-ink/70'}`}>
           Volumen {pct > 0 ? '+' : ''}
           {Math.round(pct)} % respecto a la última vez de «{routineName}» ({formatVolume(summary.previousVolume!)}).
         </p>
       )}
-      {summary.prs.length === 0 && (pct === null || Math.abs(pct) < 0.5) && <p className="mt-1 text-sm text-muted">Buen trabajo: {summary.sets} series y {formatVolume(summary.volume)} levantados.</p>}
-    </Card>
+      {summary.prs.length === 0 && (pct === null || Math.abs(pct) < 0.5) && <p className="mt-2 text-sm text-iron-ink/70">{summary.sets} series y {formatVolume(summary.volume)} levantados.</p>}
+    </IronCard>
   )
 }

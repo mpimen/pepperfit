@@ -20,6 +20,7 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 - **Racha semanal:** semanas seguidas que cumplen los entrenos planificados, en el Resumen del Entrenador (`weeklyStreak` en `lib/calendar.ts`).
 - **Temporizador de descanso** al marcar una serie; historial en calendario mensual con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
 - **Entrenador** (`/coach`, pestaña en `?tab=`): *Resumen* (próximos pasos de `coach/summary.ts`, esta semana hecho vs planificado y cuerpo hombre/mujer de `components/BodyMap.tsx` coloreado por valoración de cada músculo), *Ejercicios* (progresión agrupada por ejercicio+agarre con mini gráfica de 1RM) y *Plan* (series semanales por músculo planificadas y hechas desde el lunes con `loggedMuscleSets`, criterios con los cumplidos plegados y rutinas). Sin nota 0–100: "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
+- **Diseño "hierro y tiza" + modo oscuro:** grafito y rojo guindilla; títulos grandes en las pestañas (`Header large`), tarjeta destacada de hierro (`IronCard`), anillos de la semana (`ProgressRings`, datos de `coach/week.ts`: `weekProgress`, `nextRoutine` = "Hoy toca"). Tema Sistema/Claro/Oscuro en Ajustes (`lib/theme.ts`, guardado en localStorage y aplicado antes de pintar por un script de `index.html`).
 - **Ajustes:** tus datos (figura hombre/mujer, peso corporal; opcionales), objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar (menú de compartir del sistema, con descarga de respaldo: `deliverBackup`)/importar copia JSON, recordatorio de copia.
 
 ## Stack
@@ -46,6 +47,7 @@ npm run lint      # oxlint (avisos de estilo conocidos, sin errores)
 
 ## Reglas y trampas (aprendidas)
 - **No usar `confirm()` / `alert()` nativos:** en iOS (Safari y app instalada) fallan o se silencian. Usar `useConfirm()` de `components/confirm.tsx`.
+- **Colores solo con tokens:** todos salen de `@theme` en `src/index.css` y se redefinen en `:root[data-theme='dark']`. Nada de clases de color de Tailwind (`amber-700`, `text-white` sobre fondos que cambian…) ni hex en componentes o SVG: usar `text-warn`, `bg-bad-soft`, `var(--color-level-good)`, etc., o el tema oscuro se rompe.
 - **Audio en iOS:** un `AudioContext` solo suena si se crea/reanuda dentro de un gesto del usuario → `unlockAudio()` (en `lib/alert.ts`) se llama al marcar ✓.
   Con el móvil bloqueado o en otra app **no hay aviso fiable** sin servidor de notificaciones push (descartado de momento). La vibración no existe en iOS.
 - **`base: '/pepperfit/'`** en `vite.config.ts` (GitHub Pages sirve bajo ese subpath); mantenerlo al tocar la config. Rutas con `HashRouter`.
@@ -66,5 +68,5 @@ Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → G
 - Hacer commit/push solo cuando Marc lo pida.
 
 ## Fuera de alcance / próximas fases
-Pendiente (solo si Marc lo pide): modo oscuro,
+Pendiente (solo si Marc lo pide):
 importar desde Hevy, y cuentas + sincronización en la nube. No proponer backend ni login por iniciativa propia.

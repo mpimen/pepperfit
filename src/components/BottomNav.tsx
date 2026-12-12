@@ -10,7 +10,7 @@ const tabs = [
 
 export function BottomNav() {
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-card/90 backdrop-blur-md">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg">
         {tabs.map((t) => (
           <NavLink
@@ -18,13 +18,19 @@ export function BottomNav() {
             to={t.to}
             end={t.to === '/'}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-faint'}`
+              `group flex flex-1 flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-[11px] font-semibold ${isActive ? 'text-accent' : 'text-faint'}`
             }
           >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d={t.icon} />
-            </svg>
-            {t.label}
+            {({ isActive }) => (
+              <>
+                <span className={`flex h-8 w-14 items-center justify-center rounded-full transition ${isActive ? 'bg-accent-soft' : ''}`}>
+                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={isActive ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d={t.icon} />
+                  </svg>
+                </span>
+                {t.label}
+              </>
+            )}
           </NavLink>
         ))}
       </div>

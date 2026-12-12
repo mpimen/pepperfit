@@ -39,7 +39,7 @@ export default function History() {
   if (!workouts || !exMap) {
     return (
       <>
-        <Header title="Historial" />
+        <Header large title="Historial" />
         <Spinner />
       </>
     )
@@ -50,7 +50,7 @@ export default function History() {
 
   return (
     <>
-      <Header title="Historial" />
+      <Header large title="Historial" />
       {workouts.length === 0 ? (
         <Empty>Cuando termines tu primer entreno aparecerá aquí, marcado en el calendario.</Empty>
       ) : (
@@ -106,7 +106,7 @@ function WorkoutCard({ w, all, exMap }: { w: Workout; all: Workout[]; exMap: Map
         <div className="mt-1 flex gap-4 text-sm text-muted">
           <span>⏱ {formatDuration((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
           <span>{formatVolume(workoutVolume(w))}</span>
-          {prs > 0 && <span className="text-amber-600">🏆 {prs} PR</span>}
+          {prs > 0 && <span className="text-warn">🏆 {prs} PR</span>}
         </div>
         <ul className="mt-2 space-y-0.5 text-sm text-ink-2">
           {w.exercises.slice(0, 5).map((e) => (

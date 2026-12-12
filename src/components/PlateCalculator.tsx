@@ -43,12 +43,12 @@ export function PlateCalculator({ initialKg }: { initialKg: number | null }) {
           <p className="text-sm text-muted">A cada lado:</p>
           <ul className="mt-2 flex flex-wrap gap-2" aria-label="Discos por lado">
             {load.perSide.map((p, i) => (
-              <li key={i} className="flex h-12 min-w-12 items-center justify-center rounded-full bg-ink px-3 text-sm font-bold tabular-nums text-white">
+              <li key={i} className="flex h-12 min-w-12 items-center justify-center rounded-full bg-iron px-3 text-sm font-bold tabular-nums text-iron-ink">
                 {formatKg(p)}
               </li>
             ))}
           </ul>
-          {load.missingKg > 0 && <p className="mt-3 text-sm text-amber-700">Con estos discos faltan {formatKg(load.missingKg)} kg para llegar al peso exacto.</p>}
+          {load.missingKg > 0 && <p className="mt-3 text-sm text-warn">Con estos discos faltan {formatKg(load.missingKg)} kg para llegar al peso exacto.</p>}
         </div>
       )}
     </div>

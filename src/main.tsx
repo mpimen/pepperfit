@@ -4,6 +4,10 @@ import '@fontsource-variable/inter'
 import './index.css'
 import App from './App'
 import { registerSW } from 'virtual:pwa-register'
+import { applyTheme, watchSystemTheme } from './lib/theme'
+
+applyTheme()
+watchSystemTheme()
 
 // Pide al navegador que no borre IndexedDB si se queda sin espacio.
 void navigator.storage?.persist?.()

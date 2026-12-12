@@ -1,12 +1,12 @@
 import type { CoachHint, ProgressionKind } from '../db/types'
 
 export const KIND_STYLE: Record<ProgressionKind, string> = {
-  increase: 'bg-done-soft text-emerald-700',
-  bodyweight: 'bg-done-soft text-emerald-700',
-  reps: 'bg-sky-50 text-sky-700',
-  hold: 'bg-amber-50 text-amber-700',
-  stalled: 'bg-amber-50 text-amber-700',
-  deload: 'bg-violet-50 text-violet-700',
+  increase: 'bg-done-soft text-good',
+  bodyweight: 'bg-done-soft text-good',
+  reps: 'bg-info-soft text-info',
+  hold: 'bg-warn-soft text-warn',
+  stalled: 'bg-warn-soft text-warn',
+  deload: 'bg-drop-soft text-drop',
   new: 'bg-field text-muted',
 }
 

@@ -5,7 +5,9 @@ import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
 import { computeProgression, KIND_LABEL, progressionHistory, type ProgressionResult } from '../coach/progression'
 import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
 import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type WeekMuscle, type WeekRating } from '../coach/rating'
-import { weekStart, weeklyStreak } from '../lib/calendar'
+import { weekStart } from '../lib/calendar'
+import { weekProgress } from '../coach/week'
+import { ProgressRings } from '../components/ProgressRings'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
 import { BodyMap, LEVEL_FILL, muscleFill } from '../components/BodyMap'
@@ -16,7 +18,7 @@ import { incrementFor, setSetting } from '../db/repo'
 import type { Exercise, ProgressionKind, Routine, Settings, Workout } from '../db/types'
 import { formatKg } from '../lib/format'
 import { occurrenceOf, sameVariant, variantName, type Variant } from '../lib/variant'
-import { sessionPoints, workoutSetCount } from '../lib/stats'
+import { sessionPoints } from '../lib/stats'
 
 type Tab = 'resumen' | 'ejercicios' | 'plan'
 const TABS: [Tab, string][] = [
@@ -54,7 +56,7 @@ export default function Coach() {
 
   return (
     <>
-      <Header title="Entrenador" />
+      <Header large title="Entrenador" />
       <div className="sticky top-[calc(3.25rem+env(safe-area-inset-top))] z-10 bg-bg/90 px-4 pb-2 pt-3 backdrop-blur-md">
         <div className="grid grid-cols-3 rounded-xl bg-field p-1 text-sm font-semibold" role="tablist">
           {TABS.map(([k, label]) => (
@@ -135,20 +137,14 @@ function progressEntries({ routines, exMap, settings, finished }: Pick<Ctx, 'rou
   return out
 }
 
-const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-amber-400', bad: 'bg-red-500' }
+const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-warn-fill', bad: 'bg-bad' }
 
 function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek, thisWeek, routines }: Ctx) {
   const steps = nextSteps(entries, week, 3, lastWeek)
   const [selected, setSelected] = useState<TrackedMuscle | null>(null)
   const sex = settings.sex ?? 'hombre'
   const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
-  const weekWorkouts = finished.filter((w) => w.startedAt >= thisWeek)
-  const streak = weeklyStreak(finished.map((w) => w.startedAt), week.sessions, Date.now())
-  const doneSets = weekWorkouts.reduce((n, w) => n + workoutSetCount(w), 0)
-  const plannedSets = effectivePlan(settings.weekPlan, routines).reduce(
-    (n, p) => n + p.timesPerWeek * (routines.find((r) => r.id === p.routineId)?.exercises.reduce((k, e) => k + e.sets, 0) ?? 0),
-    0,
-  )
+  const wp = weekProgress(finished, routines, settings.weekPlan, thisWeek)
   return (
     <div className="space-y-4 px-4 pb-6 pt-1">
       <Card className="p-4">
@@ -175,32 +171,28 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
         )}
       </Card>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="p-3 text-center">
-          <div className="text-xs text-muted">Esta semana</div>
-          <div className="text-xl font-bold tabular-nums">
-            {weekWorkouts.length}
-            <span className="text-sm text-faint">/{week.sessions}</span>
-          </div>
-          <div className="text-xs text-faint">
-            entrenos · {doneSets} de {plannedSets} series
-          </div>
-          {streak > 0 && <div className="mt-1 text-xs font-semibold text-amber-700">🔥 {streak} {streak === 1 ? 'semana' : 'semanas'} seguidas</div>}
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-field" aria-hidden>
-            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, plannedSets ? (doneSets / plannedSets) * 100 : 0)}%` }} />
-          </div>
-        </Card>
-        <button className="block text-left" onClick={() => setTab('plan')}>
-          <Card className="h-full p-3 text-center active:bg-field">
-            <div className="text-xs text-muted">Tu plan</div>
-            <div className="text-xl font-bold tabular-nums">
-              {week.verdict.met}
-              <span className="text-sm text-faint">/{week.verdict.total}</span>
-            </div>
-            <div className="text-xs text-faint">criterios · {week.sessions} sesiones/sem</div>
-          </Card>
-        </button>
-      </div>
+      <Card className="p-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-bold tracking-tight">Esta semana</h2>
+          {wp.streak > 0 && <span className="text-sm font-semibold text-accent">🔥 {wp.streak} {wp.streak === 1 ? 'semana' : 'semanas'}</span>}
+        </div>
+        <ProgressRings
+          rings={[
+            { value: wp.sessions ? wp.workouts / wp.sessions : 0, color: 'var(--color-accent)', label: <><b className="tabular-nums">{wp.workouts}/{wp.sessions}</b> entrenos</> },
+            { value: wp.plannedSets ? wp.doneSets / wp.plannedSets : 0, color: 'var(--color-done)', label: <><b className="tabular-nums">{wp.doneSets}/{wp.plannedSets}</b> series</> },
+          ]}
+        >
+          <button className="flex items-baseline gap-2 text-left text-muted active:opacity-70" onClick={() => setTab('plan')}>
+            <span className="h-2.5 w-2.5 shrink-0 translate-y-[-1px] rounded-full bg-ink-2" aria-hidden />
+            <span>
+              <b className="tabular-nums text-ink">
+                {week.verdict.met}/{week.verdict.total}
+              </b>{' '}
+              criterios del plan ›
+            </span>
+          </button>
+        </ProgressRings>
+      </Card>
 
       <Card className="p-4">
         <div className="mb-3 flex items-start justify-between gap-2">
@@ -443,7 +435,7 @@ function ExercisesTab({ entries, finished, settings, exMap }: Ctx) {
         <p className="mt-2">Cada rutina y cada agarre progresan por separado, porque el orden y la fatiga cambian. Durante el entreno verás el objetivo de cada serie en gris.</p>
       </details>
       {!settings.progressionHints && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">
           Los objetivos en el entreno están desactivados.{' '}
           <Link className="font-semibold underline" to="/settings">
             Activar
@@ -459,7 +451,7 @@ function ExercisesTab({ entries, finished, settings, exMap }: Ctx) {
             <button
               key={f.key}
               aria-pressed={filter === f.key}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.key ? 'bg-ink text-white' : 'bg-card text-ink-2 ring-1 ring-line'}`}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.key ? 'bg-iron text-iron-ink' : 'bg-card text-ink-2 ring-1 ring-line'}`}
               onClick={() => setFilter(f.key)}
             >
               {f.label} <span className="opacity-60">{n}</span>
@@ -477,7 +469,7 @@ function ExercisesTab({ entries, finished, settings, exMap }: Ctx) {
                 <p className="text-xs text-muted">
                   1RM estimado <b className="text-ink-2">{formatKg(Math.round(g.last * 2) / 2)} kg</b>
                   {g.change != null && Math.abs(g.change) >= 0.5 && (
-                    <span className={g.change > 0 ? 'text-emerald-700' : 'text-red-700'}>
+                    <span className={g.change > 0 ? 'text-good' : 'text-bad'}>
                       {' '}
                       {g.change > 0 ? '▲' : '▼'} {Math.abs(g.change).toFixed(1).replace('.', ',')} %
                     </span>

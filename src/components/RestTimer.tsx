@@ -41,8 +41,8 @@ export function RestTimer({ rest, onChange }: { rest: RestState | null; onChange
         <div className="h-1 bg-done" />
         <div className="mx-auto flex max-w-lg items-center gap-2 px-4 py-3">
           <div className="flex-1">
-            <div className="text-xs font-semibold text-emerald-700">¡Descanso terminado!</div>
-            <div className="text-2xl font-bold tabular-nums text-emerald-700">+{formatClock(status.overSec)}</div>
+            <div className="text-xs font-semibold text-good">¡Descanso terminado!</div>
+            <div className="text-2xl font-bold tabular-nums text-good">+{formatClock(status.overSec)}</div>
           </div>
           <button className="rounded-xl bg-done px-4 py-2 text-sm font-semibold text-white" onClick={() => onChange(null)}>
             Cerrar

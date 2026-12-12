@@ -51,3 +51,13 @@ describe('racha semanal', () => {
     expect(weeklyStreak([], 2, now)).toBe(0)
   })
 })
+
+describe('agoLabel', () => {
+  it('cuenta días de calendario, no horas', async () => {
+    const { agoLabel } = await import('./format')
+    const now = new Date(2026, 11, 12, 9).getTime()
+    expect(agoLabel(new Date(2026, 11, 12, 8).getTime(), now)).toBe('hoy')
+    expect(agoLabel(new Date(2026, 11, 11, 23).getTime(), now)).toBe('ayer')
+    expect(agoLabel(new Date(2026, 11, 9, 10).getTime(), now)).toBe('hace 3 días')
+  })
+})

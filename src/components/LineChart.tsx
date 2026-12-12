@@ -35,7 +35,7 @@ export function LineChart({ points, unit = 'kg' }: { points: ChartPoint[]; unit?
           <path d={`${d} L${sx(points.length - 1)},${H - P} L${sx(0)},${H - P} Z`} fill="var(--color-accent)" opacity={0.08} />
           <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           {points.map((p, i) => (
-            <circle key={i} cx={sx(i)} cy={sy(p.y)} r={i === points.length - 1 ? 4.5 : 3} fill="var(--color-accent)" stroke="white" strokeWidth={1.5} />
+            <circle key={i} cx={sx(i)} cy={sy(p.y)} r={i === points.length - 1 ? 4.5 : 3} fill="var(--color-accent)" stroke="var(--color-card)" strokeWidth={1.5} />
           ))}
         </svg>
         <span className="absolute right-1 top-0 text-[10px] tabular-nums text-faint">{formatKg(max)}</span>
@@ -45,7 +45,7 @@ export function LineChart({ points, unit = 'kg' }: { points: ChartPoint[]; unit?
         <span>
           {points[0].label} · {formatKg(points[0].y)} {unit}
         </span>
-        <span className={change > 0 ? 'font-semibold text-emerald-700' : ''}>
+        <span className={change > 0 ? 'font-semibold text-good' : ''}>
           {last.label} · {formatKg(last.y)} {unit}
           {change !== 0 && ` (${change > 0 ? '+' : ''}${formatKg(Math.round(change * 10) / 10)})`}
         </span>
@@ -62,7 +62,7 @@ export function Sparkline({ values, className = '' }: { values: number[]; classN
   const pts = values.map((y, i) => ({ x: i, y, label: '' }))
   const { sx, sy, d } = scale(pts, W, H, 3)
   const up = values[values.length - 1] > values[0]
-  const color = up ? 'var(--color-done)' : 'var(--color-faint, #98a2b3)'
+  const color = up ? 'var(--color-done)' : 'var(--color-faint)'
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={`h-6 w-[72px] shrink-0 ${className}`} aria-hidden>
       <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

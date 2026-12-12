@@ -2,10 +2,10 @@ import { exerciseProfile, exerciseRegions, type TrackedMuscle } from '../coach/m
 import type { Exercise } from '../db/types'
 import { BODY, Back, Front, Silhouette, type ZoneFn } from './BodyMap'
 
-const PRIMARY = '#f0452f'
-const SECONDARY = '#f9b3a8'
-const BODY_TONE = '#d5dbe3'
-const IDLE = '#c3cbd6'
+const PRIMARY = 'var(--color-muscle)'
+const SECONDARY = 'var(--color-muscle-soft)'
+const BODY_TONE = 'var(--color-body)'
+const IDLE = 'var(--color-body-idle)'
 
 /** Recorte (cuadrado) de la figura de 160×360 que mejor enseña cada músculo. */
 const CROP: Record<TrackedMuscle, [x: number, y: number, size: number]> = {

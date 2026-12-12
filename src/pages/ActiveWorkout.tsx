@@ -33,7 +33,7 @@ import { SET_GRID, SetRow } from '../components/SetRow'
 import { useConfirm } from '../components/confirm'
 import { CoachPill } from '../components/CoachPill'
 import { ExerciseThumb } from '../components/ExerciseThumb'
-import { ActionList, Button, Card, Empty, Header, Sheet, Spinner } from '../components/ui'
+import { ActionList, Button, Card, Empty, Header, Sheet, Spinner, Stat } from '../components/ui'
 
 type Menu =
   | { kind: 'exercise'; exIdx: number }
@@ -200,7 +200,7 @@ export default function ActiveWorkout() {
           key={cheer.id}
           role="status"
           className={`pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-50 mx-auto w-fit rounded-full px-4 py-2 text-sm font-semibold shadow-lg animate-[cheer_2.5s_ease-out_forwards] ${
-            cheer.kind === 'pr' ? 'bg-amber-400 text-amber-950' : 'bg-done text-white'
+            cheer.kind === 'pr' ? 'bg-warn-fill text-iron' : 'bg-done text-white'
           }`}
         >
           {cheer.text}
@@ -226,19 +226,18 @@ export default function ActiveWorkout() {
         }
       />
 
-      <div className="mx-4 mt-4 grid grid-cols-2 divide-x divide-line rounded-2xl bg-card py-3 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-line/60">
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Duración</div>
-          <div className="mt-0.5 text-lg font-bold tabular-nums text-accent">{formatClock((now - w.startedAt) / 1000)}</div>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Series</div>
-          <div className="mt-0.5 text-lg font-bold tabular-nums">
-            {completed}
-            <span className="text-faint">/{completed + pending}</span>
-          </div>
-        </div>
-      </div>
+      <Card className="mx-4 mt-4 grid grid-cols-2 divide-x divide-line py-3 text-center">
+        <Stat label="Duración" value={<span className="text-accent">{formatClock((now - w.startedAt) / 1000)}</span>} />
+        <Stat
+          label="Series"
+          value={
+            <>
+              {completed}
+              <span className="text-faint">/{completed + pending}</span>
+            </>
+          }
+        />
+      </Card>
 
       <div className="space-y-4 p-4">
         {w.exercises.length === 0 && <Empty>Añade ejercicios para empezar.</Empty>}
@@ -249,10 +248,10 @@ export default function ActiveWorkout() {
           return (
             <Card
               key={ex.id}
-              className={`overflow-hidden pb-3 pt-3 ${pos ? 'border-l-4 border-violet-400' : ''} ${pos === 'middle' || pos === 'last' ? '!mt-1.5' : ''}`}
+              className={`overflow-hidden pb-3 pt-3 ${pos ? 'border-l-4 border-drop' : ''} ${pos === 'middle' || pos === 'last' ? '!mt-1.5' : ''}`}
             >
               {pos === 'first' && (
-                <p className="mb-2 px-4 text-[11px] font-bold uppercase tracking-wide text-violet-600">Superserie · descansa al final de la vuelta</p>
+                <p className="mb-2 px-4 text-[11px] font-bold uppercase tracking-wide text-drop">Superserie · descansa al final de la vuelta</p>
               )}
               <div className="flex items-center gap-3 px-4">
                 <ExerciseThumb exercise={exMap.get(ex.exerciseId)} size="md" />
