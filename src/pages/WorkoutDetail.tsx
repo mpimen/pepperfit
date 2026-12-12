@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db } from '../db/schema'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { createRoutineFromWorkout, deleteWorkout, saveWorkout } from '../db/repo'
@@ -9,7 +9,7 @@ import { NumInput } from '../components/SetRow'
 import { editSet, removeSet } from '../lib/workout-edit'
 import { formatDate, formatDuration, formatRepRange, formatSet, formatVolume, workoutExerciseName } from '../lib/format'
 import { dayKey } from '../lib/calendar'
-import { exerciseBests, workoutSetCount, workoutVolume } from '../lib/stats'
+import { exerciseBests, summarizeWorkout, workoutSetCount, workoutVolume } from '../lib/stats'
 import { isPR } from '../lib/celebrate'
 import { sameVariant, variantName } from '../lib/variant'
 import { useConfirm } from '../components/confirm'
@@ -24,6 +24,7 @@ export default function WorkoutDetail() {
   const all = useFinishedWorkouts()
   const exMap = useExerciseMap()
   const [menu, setMenu] = useState(false)
+  const [params, setParams] = useSearchParams()
   // al editar se trabaja sobre una copia que se guarda en cada cambio (como el entreno en curso: sin debounce)
   const [draft, setDraft] = useState<Workout | null>(null)
   const [ask, dialog, askText] = useConfirm()
@@ -67,6 +68,7 @@ export default function WorkoutDetail() {
         }
       />
       <div className="space-y-4 p-4">
+        {params.get('resumen') && <FinishedBanner summary={summarizeWorkout(workout, all)} exMap={exMap} routineName={workout.name} onClose={() => setParams({}, { replace: true })} />}
         <div>
           <p className="text-sm text-muted first-letter:uppercase">{formatDate(workout.startedAt)}</p>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -170,4 +172,40 @@ export default function WorkoutDetail() {
 function historyDayUrl(ts: number): string {
   const d = dayKey(ts)
   return `/history?m=${d.slice(0, 7)}&d=${d}`
+}
+
+function FinishedBanner({
+  summary,
+  exMap,
+  routineName,
+  onClose,
+}: {
+  summary: ReturnType<typeof summarizeWorkout>
+  exMap: Map<string, { name: string }>
+  routineName: string
+  onClose: () => void
+}) {
+  const pct = summary.volumeChangePct
+  return (
+    <Card className="border border-done/30 bg-done-soft p-4">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-lg font-bold tracking-tight">🎉 Entreno terminado</h2>
+        <button className="px-1 text-muted" onClick={onClose} aria-label="Cerrar">
+          ✕
+        </button>
+      </div>
+      {summary.prs.length > 0 && (
+        <p className="mt-2 text-sm font-semibold text-amber-700">
+          🏆 {summary.prs.length} {summary.prs.length === 1 ? 'récord' : 'récords'}: {summary.prs.map((e) => variantName(workoutExerciseName(e, exMap), e.grip)).join(', ')}
+        </p>
+      )}
+      {pct !== null && Math.abs(pct) >= 0.5 && (
+        <p className={`mt-1 text-sm ${pct > 0 ? 'font-semibold text-emerald-700' : 'text-muted'}`}>
+          Volumen {pct > 0 ? '+' : ''}
+          {Math.round(pct)} % respecto a la última vez de «{routineName}» ({formatVolume(summary.previousVolume!)}).
+        </p>
+      )}
+      {summary.prs.length === 0 && (pct === null || Math.abs(pct) < 0.5) && <p className="mt-1 text-sm text-muted">Buen trabajo: {summary.sets} series y {formatVolume(summary.volume)} levantados.</p>}
+    </Card>
+  )
 }

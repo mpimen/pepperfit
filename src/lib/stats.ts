@@ -1,4 +1,4 @@
-import type { Workout, WorkoutSet } from '../db/types'
+import type { Workout, WorkoutExercise, WorkoutSet } from '../db/types'
 import { sameVariant, type Variant } from './variant'
 
 /** 1RM estimado (Epley). */
@@ -56,20 +56,48 @@ export function exerciseBests(finished: Workout[], match: (e: Variant) => boolea
   return b
 }
 
-/** Nº de récords personales (peso máx. o 1RM estimado) batidos en un entreno. */
-export function countPRs(workout: Workout, allFinished: Workout[]): number {
-  let prs = 0
-  const seen: Variant[] = []
+/** Ejercicios de un entreno en los que se batió un récord personal (peso máx. o 1RM estimado); la primera vez no cuenta. */
+export function prBlocks(workout: Workout, allFinished: Workout[]): WorkoutExercise[] {
+  const out: WorkoutExercise[] = []
   for (const e of workout.exercises) {
-    if (seen.some((v) => sameVariant(v, e))) continue
-    seen.push(e)
+    if (out.some((v) => sameVariant(v, e))) continue
     const match = (x: Variant) => sameVariant(x, e)
     const prev = exerciseBests(allFinished, match, workout.startedAt)
     if (prev.maxWeight === 0 && prev.best1RM === 0) continue // primera vez: no cuenta como PR
     const cur = exerciseBests([workout], match)
-    if (cur.maxWeight > prev.maxWeight || cur.best1RM > prev.best1RM + 0.01) prs++
+    if (cur.maxWeight > prev.maxWeight || cur.best1RM > prev.best1RM + 0.01) out.push(e)
   }
-  return prs
+  return out
+}
+
+/** Nº de récords personales batidos en un entreno. */
+export function countPRs(workout: Workout, allFinished: Workout[]): number {
+  return prBlocks(workout, allFinished).length
+}
+
+export interface WorkoutSummary {
+  volume: number
+  sets: number
+  prs: WorkoutExercise[]
+  /** volumen de la última vez que hiciste esta rutina (null si es la primera o no es de una rutina) */
+  previousVolume: number | null
+  /** cambio de volumen respecto a esa vez, en % (null si no hay con qué comparar) */
+  volumeChangePct: number | null
+}
+
+export function summarizeWorkout(workout: Workout, allFinished: Workout[]): WorkoutSummary {
+  const previous = workout.routineId
+    ? allFinished.filter((w) => w.id !== workout.id && w.routineId === workout.routineId && w.startedAt < workout.startedAt).sort((a, b) => b.startedAt - a.startedAt)[0]
+    : undefined
+  const volume = workoutVolume(workout)
+  const previousVolume = previous ? workoutVolume(previous) : null
+  return {
+    volume,
+    sets: workoutSetCount(workout),
+    prs: prBlocks(workout, allFinished),
+    previousVolume,
+    volumeChangePct: previousVolume ? ((volume - previousVolume) / previousVolume) * 100 : null,
+  }
 }
 
 export interface SessionPoint {

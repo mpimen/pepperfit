@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout, WorkoutSet } from '../db/types'
-import { estimate1RM, repsAtWeight, sessionPoints } from './stats'
+import { estimate1RM, repsAtWeight, sessionPoints, summarizeWorkout } from './stats'
 
 describe('repsAtWeight', () => {
   it('es la inversa de estimate1RM', () => {
@@ -38,5 +38,29 @@ describe('sessionPoints', () => {
     const pts = sessionPoints([w(1, [set(-20, 8)])], () => true, 80)
     expect(pts[0].maxWeight).toBe(60)
     expect(pts[0].e1rm).toBeCloseTo(estimate1RM(60, 8))
+  })
+})
+
+describe('summarizeWorkout', () => {
+  const set = (weightKg: number, reps: number): WorkoutSet => ({ id: 's', type: 'normal', weightKg, reps, completed: true, previous: null })
+  const w = (id: string, startedAt: number, routineId: string | null, kg: number): Workout => ({
+    id, routineId, name: '', status: 'finished', startedAt, finishedAt: startedAt, notes: '', createdAt: 0, updatedAt: 0,
+    exercises: [{ id: 'e' + id, exerciseId: 'bench-press', restSeconds: 90, notes: '', sets: [set(kg, 10), set(kg, 10)] }],
+  })
+
+  it('compara con la última vez de la misma rutina y lista los récords', () => {
+    const all = [w('c', 30, 'A', 88), w('b', 20, 'B', 60), w('a', 10, 'A', 80)]
+    const s = summarizeWorkout(all[0], all)
+    expect(s.previousVolume).toBe(1600)
+    expect(s.volume).toBe(1760)
+    expect(s.volumeChangePct).toBeCloseTo(10)
+    expect(s.prs).toHaveLength(1)
+  })
+
+  it('primera vez de la rutina: sin comparación ni récord', () => {
+    const all = [w('a', 10, 'A', 80)]
+    const s = summarizeWorkout(all[0], all)
+    expect(s.volumeChangePct).toBeNull()
+    expect(s.prs).toEqual([])
   })
 })

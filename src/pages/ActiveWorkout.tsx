@@ -178,7 +178,7 @@ export default function ActiveWorkout() {
       setMenu({ kind: 'save-routine', done })
       return
     }
-    navigate(`/history/${done.id}`, { replace: true })
+    navigate(`/history/${done.id}?resumen=1`, { replace: true })
   }
 
   const completed = workoutSetCount(w)
@@ -469,12 +469,12 @@ export default function ActiveWorkout() {
             <Button
               onClick={async () => {
                 await updateRoutineFromWorkout(menu.routineId, menu.done)
-                navigate(`/history/${menu.done.id}`, { replace: true })
+                navigate(`/history/${menu.done.id}?resumen=1`, { replace: true })
               }}
             >
               Actualizar rutina
             </Button>
-            <Button variant="secondary" onClick={() => navigate(`/history/${menu.done.id}`, { replace: true })}>
+            <Button variant="secondary" onClick={() => navigate(`/history/${menu.done.id}?resumen=1`, { replace: true })}>
               Mantener la rutina como estaba
             </Button>
           </div>
@@ -495,12 +495,12 @@ export default function ActiveWorkout() {
               onClick={async () => {
                 const r = await createRoutineFromWorkout(menu.done, routineName)
                 await db.workouts.update(menu.done.id, { routineId: r.id })
-                navigate(`/history/${menu.done.id}`, { replace: true })
+                navigate(`/history/${menu.done.id}?resumen=1`, { replace: true })
               }}
             >
               Guardar rutina
             </Button>
-            <Button variant="secondary" onClick={() => navigate(`/history/${menu.done.id}`, { replace: true })}>
+            <Button variant="secondary" onClick={() => navigate(`/history/${menu.done.id}?resumen=1`, { replace: true })}>
               No, gracias
             </Button>
           </div>

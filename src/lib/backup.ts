@@ -21,3 +21,29 @@ export function backupLabel(lastBackupAt: number | null, now = Date.now()): stri
   if (d === 0) return 'Última copia: hoy'
   return `Última copia: hace ${d} ${d === 1 ? 'día' : 'días'}`
 }
+
+export type BackupDelivery = 'shared' | 'downloaded' | 'cancelled'
+
+/**
+ * Entrega el archivo de copia: con el menú de compartir del sistema si lo admite (en iPhone permite guardarlo en
+ * Archivos/iCloud con un toque) y, si no, como descarga normal. Si cancelas el menú no cuenta como copia hecha.
+ */
+export async function deliverBackup(json: string, filename: string): Promise<BackupDelivery> {
+  const file = new File([json], filename, { type: 'application/json' })
+  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Copia de PepperFit' })
+      return 'shared'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+      // otro fallo (p. ej. se perdió el gesto del usuario): se descarga igualmente
+    }
+  }
+  const url = URL.createObjectURL(file)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+  return 'downloaded'
+}

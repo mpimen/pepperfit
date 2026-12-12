@@ -3,7 +3,7 @@ import { useSettings } from '../db/hooks'
 import { exportAll, importAll, setSetting } from '../db/repo'
 import { formatClock, formatKg, parseNumber } from '../lib/format'
 import { GOALS } from '../coach/goals'
-import { backupLabel } from '../lib/backup'
+import { backupLabel, deliverBackup } from '../lib/backup'
 import type { Goal } from '../db/types'
 import { useConfirm } from '../components/confirm'
 import { Button, Card, Header, Spinner } from '../components/ui'
@@ -18,15 +18,10 @@ export default function Settings() {
 
   async function doExport() {
     const data = await exportAll()
-    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `pepperfit-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    const how = await deliverBackup(JSON.stringify(data), `pepperfit-${new Date().toISOString().slice(0, 10)}.json`)
+    if (how === 'cancelled') return
     await setSetting('lastBackupAt', Date.now())
-    setMsg(`Exportados ${data.workouts.length} entrenos y ${data.routines.length} rutinas.`)
+    setMsg(`${how === 'shared' ? 'Compartidos' : 'Exportados'} ${data.workouts.length} entrenos y ${data.routines.length} rutinas.`)
   }
 
   async function doImport(file: File) {

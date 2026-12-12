@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { backupLabel, needsBackupReminder } from './backup'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { backupLabel, deliverBackup, needsBackupReminder } from './backup'
 
 const DAY = 24 * 60 * 60 * 1000
 const now = 1_800_000_000_000
@@ -20,5 +20,32 @@ describe('recordatorio de copia de seguridad', () => {
     expect(backupLabel(now, now)).toBe('Última copia: hoy')
     expect(backupLabel(now - DAY, now)).toBe('Última copia: hace 1 día')
     expect(backupLabel(now - 3 * DAY, now)).toBe('Última copia: hace 3 días')
+  })
+})
+
+describe('entrega de la copia', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('usa el menú de compartir si está disponible', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { canShare: () => true, share })
+    expect(await deliverBackup('{}', 'x.json')).toBe('shared')
+    expect(share).toHaveBeenCalledOnce()
+  })
+
+  it('si cancelas el menú no cuenta como copia hecha', async () => {
+    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(new DOMException('cancel', 'AbortError')) })
+    expect(await deliverBackup('{}', 'x.json')).toBe('cancelled')
+  })
+
+  it('si compartir falla o no existe, se descarga', async () => {
+    const click = vi.fn()
+    vi.stubGlobal('document', { createElement: () => ({ click }) })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(new DOMException('no gesture', 'NotAllowedError')) })
+    expect(await deliverBackup('{}', 'x.json')).toBe('downloaded')
+    vi.stubGlobal('navigator', {})
+    expect(await deliverBackup('{}', 'x.json')).toBe('downloaded')
+    expect(click).toHaveBeenCalledTimes(2)
   })
 })
