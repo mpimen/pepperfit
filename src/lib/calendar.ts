@@ -39,3 +39,11 @@ export function monthGrid(year: number, month: number): (Date | null)[][] {
 export function formatMonth(year: number, month: number): string {
   return new Date(year, month, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
 }
+
+/** Lunes a las 00:00 (hora local) de la semana de `ts`. */
+export function weekStart(ts: number): number {
+  const d = new Date(ts)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}

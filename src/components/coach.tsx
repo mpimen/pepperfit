@@ -135,8 +135,19 @@ function barStatus(m: WeekMuscle) {
  * Barras horizontales de series por músculo con la franja objetivo sombreada.
  * Una sola serie → sin leyenda; el estado va en texto además del color.
  */
-export function MuscleBars({ muscles, range, unit = 'series/sem' }: { muscles: WeekMuscle[]; range?: [number, number]; unit?: string }) {
-  const max = Math.max(range ? range[1] * 1.3 : 0, ...muscles.map((m) => m.sets), 1)
+export function MuscleBars({
+  muscles,
+  range,
+  unit = 'series/sem',
+  done,
+}: {
+  muscles: WeekMuscle[]
+  range?: [number, number]
+  unit?: string
+  /** series hechas esta semana: se dibujan debajo de lo planificado */
+  done?: Partial<Record<WeekMuscle['muscle'], number>>
+}) {
+  const max = Math.max(range ? range[1] * 1.3 : 0, ...muscles.map((m) => Math.max(m.sets, done?.[m.muscle] ?? 0)), 1)
   const pct = (n: number) => `${(n / max) * 100}%`
   return (
     <div>
@@ -151,6 +162,13 @@ export function MuscleBars({ muscles, range, unit = 'series/sem' }: { muscles: W
             <div className="relative h-3.5 rounded-full bg-field">
               {range && <div className="absolute inset-y-0 rounded-sm bg-done/15" style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }} />}
               <div className="absolute inset-y-0 left-0 rounded-full bg-slate-600" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0 }} />
+              {done && (
+                <div
+                  className="absolute -bottom-1.5 left-0 h-1 rounded-full bg-accent"
+                  style={{ width: done[m.muscle] ? `max(3px, ${pct(done[m.muscle]!)})` : 0 }}
+                  aria-label={`hecho esta semana: ${formatSets(done[m.muscle] ?? 0)}`}
+                />
+              )}
             </div>
             <span className="text-right text-sm font-semibold tabular-nums">
               {formatSets(m.sets)}
@@ -168,6 +186,12 @@ export function MuscleBars({ muscles, range, unit = 'series/sem' }: { muscles: W
         <p className="mt-3 flex items-center gap-2 text-xs text-muted">
           <span className="inline-block h-2.5 w-5 rounded-sm bg-done/15 ring-1 ring-done/30" />
           Rango objetivo: {range[0]}–{range[1]} {unit}. Los secundarios cuentan media serie.
+        </p>
+      )}
+      {done && (
+        <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+          <span className="inline-block h-1 w-5 rounded-full bg-accent" />
+          Hecho esta semana (desde el lunes).
         </p>
       )}
     </div>

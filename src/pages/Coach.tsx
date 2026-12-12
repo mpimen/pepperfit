@@ -4,7 +4,8 @@ import { GOALS, repRange } from '../coach/goals'
 import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
 import { computeProgression, KIND_LABEL, progressionHistory, type ProgressionResult } from '../coach/progression'
 import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
-import { ADVICE, effectivePlan, formatSets, rateRoutine, rateWeek, VOLUME_WHY, type WeekMuscle, type WeekRating } from '../coach/rating'
+import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type WeekMuscle, type WeekRating } from '../coach/rating'
+import { weekStart } from '../lib/calendar'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
 import { BodyMap, LEVEL_FILL, muscleFill } from '../components/BodyMap'
@@ -42,8 +43,14 @@ export default function Coach() {
     [routines, exMap, settings],
   )
 
-  if (!routines || !exMap || !settings || !finished || !week) return <Spinner />
-  const ctx: Ctx = { routines, exMap, settings, finished, entries, week, setTab }
+  const [now] = useState(() => Date.now())
+  const thisWeek = weekStart(now)
+  const lastWeekStart = weekStart(thisWeek - 1)
+  const done = useMemo(() => (finished && exMap ? loggedMuscleSets(finished, exMap, thisWeek, Infinity) : null), [finished, exMap, thisWeek])
+  const lastWeek = useMemo(() => (finished && exMap ? loggedMuscleSets(finished, exMap, lastWeekStart, thisWeek) : null), [finished, exMap, lastWeekStart, thisWeek])
+
+  if (!routines || !exMap || !settings || !finished || !week || !done || !lastWeek) return <Spinner />
+  const ctx: Ctx = { routines, exMap, settings, finished, entries, week, setTab, done, lastWeek, thisWeek }
 
   return (
     <>
@@ -93,6 +100,11 @@ interface Ctx {
   entries: Entry[]
   week: WeekRating
   setTab: (t: Tab) => void
+  /** series hechas por músculo esta semana (desde el lunes) y la anterior */
+  done: MuscleSets
+  lastWeek: MuscleSets
+  /** lunes de esta semana */
+  thisWeek: number
 }
 
 /** Un ejercicio (con agarre) de una rutina y lo que toca en la próxima sesión. */
@@ -125,15 +137,17 @@ function progressEntries({ routines, exMap, settings, finished }: Pick<Ctx, 'rou
 
 const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-amber-400', bad: 'bg-red-500' }
 
-function SummaryTab({ entries, week, settings, finished, setTab }: Ctx) {
-  const steps = nextSteps(entries, week)
+function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek, thisWeek, routines }: Ctx) {
+  const steps = nextSteps(entries, week, 3, lastWeek)
   const [selected, setSelected] = useState<TrackedMuscle | null>(null)
   const sex = settings.sex ?? 'hombre'
   const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
-  const [now] = useState(() => Date.now())
-  const recent = finished.filter((w) => w.startedAt > now - 7 * 86400e3)
-  const recentSets = recent.reduce((n, w) => n + workoutSetCount(w), 0)
-
+  const weekWorkouts = finished.filter((w) => w.startedAt >= thisWeek)
+  const doneSets = weekWorkouts.reduce((n, w) => n + workoutSetCount(w), 0)
+  const plannedSets = effectivePlan(settings.weekPlan, routines).reduce(
+    (n, p) => n + p.timesPerWeek * (routines.find((r) => r.id === p.routineId)?.exercises.reduce((k, e) => k + e.sets, 0) ?? 0),
+    0,
+  )
   return (
     <div className="space-y-4 px-4 pb-6 pt-1">
       <Card className="p-4">
@@ -162,10 +176,16 @@ function SummaryTab({ entries, week, settings, finished, setTab }: Ctx) {
 
       <div className="grid grid-cols-2 gap-3">
         <Card className="p-3 text-center">
-          <div className="text-xs text-muted">Últimos 7 días</div>
-          <div className="text-xl font-bold tabular-nums">{recent.length}</div>
+          <div className="text-xs text-muted">Esta semana</div>
+          <div className="text-xl font-bold tabular-nums">
+            {weekWorkouts.length}
+            <span className="text-sm text-faint">/{week.sessions}</span>
+          </div>
           <div className="text-xs text-faint">
-            {recent.length === 1 ? 'entreno' : 'entrenos'} · {recentSets} series
+            entrenos · {doneSets} de {plannedSets} series
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-field" aria-hidden>
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, plannedSets ? (doneSets / plannedSets) * 100 : 0)}%` }} />
           </div>
         </Card>
         <button className="block text-left" onClick={() => setTab('plan')}>
@@ -183,8 +203,8 @@ function SummaryTab({ entries, week, settings, finished, setTab }: Ctx) {
       <Card className="p-4">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold tracking-tight">Tu cuerpo esta semana</h2>
-            <p className="text-xs text-muted">Series de trabajo planificadas por músculo. Toca uno.</p>
+            <h2 className="text-lg font-bold tracking-tight">Tu plan por músculo</h2>
+            <p className="text-xs text-muted">Color según las series semanales que planificas. Toca uno para ver lo hecho.</p>
           </div>
           <div className="flex shrink-0 rounded-lg bg-field p-0.5 text-xs font-semibold" role="group" aria-label="Figura">
             {(['hombre', 'mujer'] as const).map((x) => (
@@ -202,7 +222,7 @@ function SummaryTab({ entries, week, settings, finished, setTab }: Ctx) {
         <BodyMap muscles={week.muscles} sex={sex} selected={selected} onSelect={(m) => setSelected(selected === m ? null : m)} />
         <Legend />
         <div className="mt-3 min-h-[5.5rem] rounded-xl bg-field p-3" aria-live="polite">
-          {sel ? <MuscleDetail m={sel} range={week.range} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
+          {sel ? <MuscleDetail m={sel} range={week.range} done={done[sel.muscle]} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
         </div>
       </Card>
     </div>
@@ -231,7 +251,7 @@ function Legend() {
   )
 }
 
-function MuscleDetail({ m, range }: { m: WeekMuscle; range: [number, number] }) {
+function MuscleDetail({ m, range, done }: { m: WeekMuscle; range: [number, number]; done: number }) {
   const [why, setWhy] = useState(false)
   const major = m.level !== 'info'
   return (
@@ -245,6 +265,10 @@ function MuscleDetail({ m, range }: { m: WeekMuscle; range: [number, number] }) 
       <p className="mt-1 text-sm text-ink-2">
         <b className="tabular-nums">{formatSets(m.sets)}</b> series/semana{major && ` · objetivo ${range[0]}–${range[1]}`}
         {m.frequency > 0 && ` · ${m.frequency}×/semana`}
+      </p>
+      <p className="mt-1 text-sm text-ink-2">
+        Esta semana llevas <b className="tabular-nums">{formatSets(done)}</b>
+        {m.sets > 0 ? ` de ${formatSets(m.sets)} planificadas` : ''}.
       </p>
       {m.sets > 0 && m.regions.length > 0 && (
         <p className="mt-1 text-xs text-muted">{m.regions.map((r) => `${r.region} ${formatSets(r.sets)}`).join(' · ')}</p>
@@ -268,7 +292,7 @@ function MuscleDetail({ m, range }: { m: WeekMuscle; range: [number, number] }) 
   )
 }
 
-function WeekTab({ routines, settings, week }: Ctx) {
+function WeekTab({ routines, settings, week, done }: Ctx) {
   const plan = effectivePlan(settings.weekPlan, routines)
   const times = (id: string) => (settings.weekPlan.length ? (settings.weekPlan.find((p) => p.routineId === id)?.timesPerWeek ?? 0) : (plan.find((p) => p.routineId === id)?.timesPerWeek ?? 0))
   const setTimes = (id: string, n: number) => {
@@ -290,8 +314,8 @@ function WeekTab({ routines, settings, week }: Ctx) {
 
       <Card className="p-4">
         <h3 className="font-bold">Series semanales por músculo</h3>
-        <p className="mb-3 text-xs text-muted">Series de trabajo planificadas en tus rutinas; el calentamiento no cuenta.</p>
-        <MuscleBars muscles={week.muscles} range={week.range} />
+        <p className="mb-3 text-xs text-muted">Gris: planificadas en tus rutinas. Rojo: hechas esta semana. El calentamiento no cuenta.</p>
+        <MuscleBars muscles={week.muscles} range={week.range} done={done} />
       </Card>
 
       <Card className="p-4">

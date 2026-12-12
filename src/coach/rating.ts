@@ -1,4 +1,4 @@
-import type { Exercise, Goal, Routine, WeekPlanItem } from '../db/types'
+import type { Exercise, Goal, Routine, WeekPlanItem, Workout } from '../db/types'
 import { GOALS } from './goals'
 import { MAJOR_MUSCLES, REGIONS, TRACKED_MUSCLES, exerciseProfile, exerciseRegions, type Region, type TrackedMuscle } from './muscles'
 
@@ -56,6 +56,24 @@ export function routineMuscleSets(routine: Routine, exMap: Map<string, Exercise>
 
 export function routineMinutes(routine: Routine): number {
   return Math.round(routine.exercises.reduce((t, re) => t + re.sets * (re.restSeconds + SET_SECONDS), 0) / 60)
+}
+
+/**
+ * Series de trabajo hechas por músculo en los entrenos con inicio en [from, to): completadas, sin calentamiento y con reps.
+ * Mismo reparto que el plan (secundarios 0,5) para poder compararlas.
+ */
+export function loggedMuscleSets(finished: Workout[], exMap: Map<string, Exercise>, from: number, to: number): MuscleSets {
+  const m = emptyMuscles()
+  for (const w of finished) {
+    if (w.startedAt < from || w.startedAt >= to) continue
+    for (const e of w.exercises) {
+      const n = e.sets.filter((s) => s.completed && s.type !== 'warmup' && (s.reps ?? 0) > 0).length
+      if (!n) continue
+      for (const [k, weight] of Object.entries(exerciseProfile(exMap.get(e.exerciseId), e.exerciseId).muscles) as [TrackedMuscle, number][]) m[k] += weight * n
+    }
+  }
+  for (const k of TRACKED_MUSCLES) m[k] = round1(m[k])
+  return m
 }
 
 export interface RoutineRating {

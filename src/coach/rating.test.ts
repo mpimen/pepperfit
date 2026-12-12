@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SEED_EXERCISES } from '../db/seed-exercises'
 import type { Exercise, Routine, RoutineExercise } from '../db/types'
-import { rateRoutine, rateWeek } from './rating'
+import { loggedMuscleSets, rateRoutine, rateWeek } from './rating'
+import type { Workout, WorkoutSet } from '../db/types'
 
 const exMap = new Map<string, Exercise>(
   SEED_EXERCISES.map(([id, name, muscleGroup, equipment]) => [id, { id, name, muscleGroup, equipment, isCustom: false, createdAt: 0, updatedAt: 0 }]),
@@ -113,5 +114,17 @@ describe('rating de la semana', () => {
     expect(tip?.level).toBe('info')
     expect(tip?.title).toContain('Pecho superior')
     expect(tip?.title).not.toContain('Deltoide lateral')
+  })
+
+  it('series hechas: solo de trabajo completadas, en el intervalo, con el mismo reparto que el plan', () => {
+    const set = (extra: Partial<WorkoutSet> = {}): WorkoutSet => ({ id: 's', type: 'normal', weightKg: 80, reps: 8, completed: true, previous: null, ...extra })
+    const w = (startedAt: number, sets: WorkoutSet[]): Workout => ({
+      id: String(startedAt), routineId: null, name: '', status: 'finished', startedAt, finishedAt: startedAt, notes: '', createdAt: 0, updatedAt: 0,
+      exercises: [{ id: 'e', exerciseId: 'bench-press', restSeconds: 90, notes: '', sets }],
+    })
+    const finished = [w(5, [set(), set(), set({ type: 'warmup' }), set({ completed: false })]), w(50, [set()])]
+    const m = loggedMuscleSets(finished, exMap, 0, 10)
+    expect(m.Pecho).toBe(2)
+    expect(m.Tríceps).toBe(1)
   })
 })

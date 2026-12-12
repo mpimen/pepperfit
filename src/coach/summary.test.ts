@@ -25,4 +25,12 @@ describe('próximos pasos', () => {
   it('sin nada que hacer, lista vacía', () => {
     expect(nextSteps([e('Press', 'reps')], week({ Pecho: 'good' }))).toEqual([])
   })
+
+  it('avisa si la semana pasada se hizo menos de la mitad de lo planificado en un músculo principal', () => {
+    const w = week({ Pecho: 'good', Espalda: 'good' })
+    w.muscles.forEach((m) => (m.sets = 10))
+    const last = { Pecho: 3, Espalda: 9 } as never
+    const steps = nextSteps([], w, 3, last)
+    expect(steps[0].title).toBe('La semana pasada hiciste pocas series de pecho')
+  })
 })
