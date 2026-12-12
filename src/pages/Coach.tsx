@@ -5,7 +5,7 @@ import { TRACKED_MUSCLES, type TrackedMuscle } from '../coach/muscles'
 import { computeProgression, KIND_LABEL, progressionHistory, type ProgressionResult } from '../coach/progression'
 import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
 import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type WeekMuscle, type WeekRating } from '../coach/rating'
-import { weekStart } from '../lib/calendar'
+import { weekStart, weeklyStreak } from '../lib/calendar'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
 import { BodyMap, LEVEL_FILL, muscleFill } from '../components/BodyMap'
@@ -143,6 +143,7 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
   const sex = settings.sex ?? 'hombre'
   const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
   const weekWorkouts = finished.filter((w) => w.startedAt >= thisWeek)
+  const streak = weeklyStreak(finished.map((w) => w.startedAt), week.sessions, Date.now())
   const doneSets = weekWorkouts.reduce((n, w) => n + workoutSetCount(w), 0)
   const plannedSets = effectivePlan(settings.weekPlan, routines).reduce(
     (n, p) => n + p.timesPerWeek * (routines.find((r) => r.id === p.routineId)?.exercises.reduce((k, e) => k + e.sets, 0) ?? 0),
@@ -184,6 +185,7 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
           <div className="text-xs text-faint">
             entrenos · {doneSets} de {plannedSets} series
           </div>
+          {streak > 0 && <div className="mt-1 text-xs font-semibold text-amber-700">🔥 {streak} {streak === 1 ? 'semana' : 'semanas'} seguidas</div>}
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-field" aria-hidden>
             <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, plannedSets ? (doneSets / plannedSets) * 100 : 0)}%` }} />
           </div>

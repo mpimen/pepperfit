@@ -15,6 +15,9 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 - **Calentamiento automático:** menú ⋯ → "Añadir series de calentamiento": rampa 50/70/85 % del peso de trabajo redondeada al salto del material, barra ≥ 20 kg (`lib/warmup.ts`). Las series de calentamiento descansan como mucho 1 min y no cuentan en volumen, récords ni progresión.
 - **Editar entrenos terminados:** detalle del entreno → ⋯ → "Editar entreno": corregir kg/reps y borrar series (`lib/workout-edit.ts`); se guarda en cada cambio y récords/progresión se recalculan solos porque se calculan siempre desde el historial.
 - **Resumen al terminar:** al acabar un entreno se abre su detalle con `?resumen=1` y un banner (récords batidos, volumen vs la última vez de la misma rutina; `summarizeWorkout` en `lib/stats.ts`).
+- **Calculadora de discos:** menú ⋯ de un ejercicio con barra → discos por lado para el peso de la próxima serie (`lib/plates.ts`, `components/PlateCalculator.tsx`).
+- **Récords por repeticiones:** en la ficha del ejercicio, mejor peso a 1/3/5/8/10/12+ reps (`repRecords` en `lib/stats.ts`).
+- **Racha semanal:** semanas seguidas que cumplen los entrenos planificados, en el Resumen del Entrenador (`weeklyStreak` en `lib/calendar.ts`).
 - **Temporizador de descanso** al marcar una serie; historial en calendario mensual con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
 - **Entrenador** (`/coach`, pestaña en `?tab=`): *Resumen* (próximos pasos de `coach/summary.ts`, esta semana hecho vs planificado y cuerpo hombre/mujer de `components/BodyMap.tsx` coloreado por valoración de cada músculo), *Ejercicios* (progresión agrupada por ejercicio+agarre con mini gráfica de 1RM) y *Plan* (series semanales por músculo planificadas y hechas desde el lunes con `loggedMuscleSets`, criterios con los cumplidos plegados y rutinas). Sin nota 0–100: "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
 - **Ajustes:** tus datos (figura hombre/mujer, peso corporal; opcionales), objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar (menú de compartir del sistema, con descarga de respaldo: `deliverBackup`)/importar copia JSON, recordatorio de copia.
@@ -63,5 +66,5 @@ Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → G
 - Hacer commit/push solo cuando Marc lo pida.
 
 ## Fuera de alcance / próximas fases
-Pendiente (solo si Marc lo pide): calculadora de discos, modo oscuro,
+Pendiente (solo si Marc lo pide): modo oscuro,
 importar desde Hevy, y cuentas + sincronización en la nube. No proponer backend ni login por iniciativa propia.

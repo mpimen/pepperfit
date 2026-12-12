@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useExerciseMap, useFinishedWorkouts } from '../db/hooks'
 import { deleteExercise } from '../db/repo'
 import { formatKg, formatSet, formatShortDate } from '../lib/format'
-import { exerciseBests, sessionPoints } from '../lib/stats'
+import { exerciseBests, repRecords, sessionPoints } from '../lib/stats'
 import { LineChart } from '../components/LineChart'
 import { useSettings } from '../db/hooks'
 import { GRIP_LABEL, type Variant } from '../lib/variant'
@@ -53,6 +53,7 @@ export default function ExerciseDetail() {
 
   const match = (e: Variant) => e.exerciseId === ex.id && (grip === 'all' || (e.grip ?? null) === grip)
   const bests = exerciseBests(workouts, match)
+  const records = repRecords(workouts, match)
   // en ejercicios de peso corporal se suma tu peso (si lo has indicado en Ajustes): el kg apuntado es lastre o asistencia
   const bodyweight = ex.equipment === 'Peso corporal' ? (settings?.bodyWeightKg ?? 0) : 0
   const points = sessionPoints(workouts, match, bodyweight).map((p) => ({
@@ -143,6 +144,21 @@ export default function ExerciseDetail() {
             <div className="font-semibold">{bests.maxReps}</div>
           </Card>
         </div>
+
+        {records.length > 0 && (
+          <Card className="p-4">
+            <h2 className="mb-2 font-semibold">Mejor peso por repeticiones</h2>
+            <ul className="grid grid-cols-3 gap-2 text-center">
+              {records.map((r) => (
+                <li key={r.reps} className="rounded-xl bg-field p-2">
+                  <div className="text-xs text-faint">{r.reps === 1 ? '1 rep' : `${r.reps}+ reps`}</div>
+                  <div className="font-semibold tabular-nums">{formatKg(r.weightKg)} kg</div>
+                  <div className="text-[10px] text-faint">{formatShortDate(r.t)}</div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <Card className="p-4">
           <div className="mb-3 flex gap-2">

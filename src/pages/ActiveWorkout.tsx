@@ -20,6 +20,7 @@ import type { Grip, SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/
 import { GRIP_LABEL, gripsFor, sameVariant, variantName } from '../lib/variant'
 import { normalizeSupersets, restsAfter, supersetPositions, toggleSupersetWithNext } from '../lib/superset'
 import { warmupSets } from '../lib/warmup'
+import { PlateCalculator } from '../components/PlateCalculator'
 import { formatClock } from '../lib/format'
 import { unlockAudio } from '../lib/alert'
 import { loadRest, saveRest, type RestState } from '../lib/rest'
@@ -39,6 +40,7 @@ type Menu =
   | { kind: 'set'; exIdx: number; setIdx: number }
   | { kind: 'rest'; exIdx: number }
   | { kind: 'grip'; exIdx: number }
+  | { kind: 'plates'; exIdx: number }
   | { kind: 'finish' }
   | { kind: 'routine-update'; done: Workout; routineId: string }
   | { kind: 'save-routine'; done: Workout }
@@ -102,6 +104,11 @@ export default function ActiveWorkout() {
 
   if (!w || !exMap) return <Spinner />
   const ssPos = supersetPositions(w.exercises)
+  // peso de la próxima serie pendiente (para rellenar la calculadora)
+  const nextWeight = (ex: WorkoutExercise) => {
+    const s = ex.sets.find((x) => !x.completed && x.type !== 'warmup') ?? ex.sets[ex.sets.length - 1]
+    return s?.weightKg ?? s?.target?.weightKg ?? s?.previous?.weightKg ?? null
+  }
   const linkedWithNext = (list: WorkoutExercise[], i: number) => !!list[i].supersetId && list[i].supersetId === list[i + 1]?.supersetId
   const canWarmup = (i: number) => {
     const ex = w.exercises[i]
@@ -354,6 +361,7 @@ export default function ActiveWorkout() {
                     },
                   ]
                 : []),
+              ...(exMap.get(menuEx?.exerciseId ?? '')?.equipment === 'Barra' ? [{ label: 'Calculadora de discos', onClick: () => setMenu({ kind: 'plates', exIdx: menu.exIdx }) }] : []),
               ...(canWarmup(menu.exIdx) ? [{ label: 'Añadir series de calentamiento', onClick: () => (addWarmup(menu.exIdx), setMenu(null)) }] : []),
               ...(menu.exIdx > 0
                 ? [{ label: 'Mover arriba', onClick: () => (moveEx(menu.exIdx, -1), setMenu(null)) }]
@@ -418,6 +426,11 @@ export default function ActiveWorkout() {
             ))}
           </div>
         )}
+      </Sheet>
+
+      {/* Discos */}
+      <Sheet open={menu?.kind === 'plates'} onClose={() => setMenu(null)} title="Calculadora de discos">
+        {menu?.kind === 'plates' && menuEx && <PlateCalculator key={menu.exIdx} initialKg={nextWeight(menuEx)} />}
       </Sheet>
 
       {/* Agarre */}

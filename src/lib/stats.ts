@@ -122,3 +122,37 @@ export function sessionPoints(finished: Workout[], match: (e: Variant) => boolea
   }
   return out.sort((a, b) => a.t - b.t)
 }
+
+export interface RepRecord {
+  reps: number
+  weightKg: number
+  /** inicio del entreno en el que se hizo */
+  t: number
+}
+
+/** Repeticiones para las que se muestra el mejor peso. */
+export const REP_RECORD_TARGETS = [1, 3, 5, 8, 10, 12] as const
+
+/**
+ * Mejor peso levantado con al menos N repeticiones (series completadas, sin calentamiento) para cada N.
+ * Una serie de 100 kg × 5 también vale para el récord de 3 y de 1. Solo salen las N con datos.
+ */
+export function repRecords(finished: Workout[], match: (e: Variant) => boolean, targets: readonly number[] = REP_RECORD_TARGETS): RepRecord[] {
+  const best = new Map<number, RepRecord>()
+  for (const w of finished) {
+    for (const e of w.exercises) {
+      if (!match(e)) continue
+      for (const s of e.sets) {
+        const kg = s.weightKg ?? 0
+        const reps = s.reps ?? 0
+        if (!s.completed || s.type === 'warmup' || kg <= 0 || reps <= 0) continue
+        for (const n of targets) {
+          if (reps < n) continue
+          const cur = best.get(n)
+          if (!cur || kg > cur.weightKg || (kg === cur.weightKg && w.startedAt < cur.t)) best.set(n, { reps: n, weightKg: kg, t: w.startedAt })
+        }
+      }
+    }
+  }
+  return targets.filter((n) => best.has(n)).map((n) => best.get(n)!)
+}

@@ -47,3 +47,23 @@ export function weekStart(ts: number): number {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d.getTime()
 }
+
+/**
+ * Semanas seguidas (lunes a domingo) con al menos `target` entrenos. La semana en curso suma si ya llegaste al objetivo;
+ * si aún no, no rompe la racha (todavía puedes cumplirlo).
+ */
+export function weeklyStreak(startedAts: number[], target: number, now: number): number {
+  const need = Math.max(1, target)
+  const perWeek = new Map<number, number>()
+  for (const t of startedAts) perWeek.set(weekStart(t), (perWeek.get(weekStart(t)) ?? 0) + 1)
+  let week = weekStart(now)
+  let streak = 0
+  if ((perWeek.get(week) ?? 0) >= need) streak++
+  for (;;) {
+    const d = new Date(week)
+    d.setDate(d.getDate() - 7)
+    week = d.getTime()
+    if ((perWeek.get(week) ?? 0) < need) return streak
+    streak++
+  }
+}
