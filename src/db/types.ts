@@ -65,6 +65,8 @@ export interface RoutineExercise {
   incrementKg?: number | null
   /** null/ausente = sin especificar */
   grip?: Grip | null
+  /** ejercicios seguidos con el mismo id forman una superserie */
+  supersetId?: string | null
 }
 
 export interface Routine extends Timestamps {
@@ -108,6 +110,7 @@ export interface WorkoutExercise {
   sets: WorkoutSet[]
   coach?: CoachHint | null
   grip?: Grip | null
+  supersetId?: string | null
   /** foto del momento: nombre del ejercicio al terminar el entreno (los antiguos no lo tienen) */
   name?: string
   /** rango de reps de la rutina al empezar el entreno */

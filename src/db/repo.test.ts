@@ -69,6 +69,17 @@ describe('sugerencias de la sesión anterior', () => {
     expect(done.exercises[0].sets).toHaveLength(1)
   })
 
+  it('la superserie de la rutina pasa al entreno y los cambios vuelven a la rutina', async () => {
+    const a = { ...newRoutineExercise('bench-press', 90), supersetId: 'ss' }
+    const b = { ...newRoutineExercise('barbell-row', 90), supersetId: 'ss' }
+    const routine = await saveRoutine({ id: 'r-ss', name: 'Torso', notes: '', exercises: [a, b, newRoutineExercise('squat', 120)] })
+    const w = await startWorkoutFromRoutine(routine.id)
+    expect(w.exercises.map((e) => e.supersetId)).toEqual(['ss', 'ss', null])
+    const { routineDiffers } = await import('./repo')
+    expect(routineDiffers(routine, w)).toBe(false)
+    expect(routineDiffers(routine, { ...w, exercises: w.exercises.map((e) => ({ ...e, supersetId: null })) })).toBe(true)
+  })
+
   it('el entreno terminado guarda la rutina tal como era: editar la rutina o renombrar el ejercicio no lo cambia', async () => {
     const routine = await saveRoutine({
       id: 'r-foto', name: 'Empuje', notes: '',

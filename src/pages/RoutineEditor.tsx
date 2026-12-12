@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from '../db/schema'
 import { useExerciseMap, useSettings } from '../db/hooks'
@@ -13,6 +13,7 @@ import { VerdictChip } from '../components/coach'
 import { GRIP_LABEL, gripsFor } from '../lib/variant'
 import type { Grip } from '../db/types'
 import { ExerciseThumb } from '../components/ExerciseThumb'
+import { normalizeSupersets, supersetPositions, toggleSupersetWithNext } from '../lib/superset'
 
 export default function RoutineEditor() {
   const { id } = useParams()
@@ -32,6 +33,8 @@ export default function RoutineEditor() {
   }, [id, isNew, navigate])
 
   if (!routine || !exMap || !settings) return <Spinner />
+  const ssPos = supersetPositions(routine.exercises)
+  const linked = (i: number) => !!routine.exercises[i].supersetId && routine.exercises[i].supersetId === routine.exercises[i + 1]?.supersetId
 
   const setEx = (i: number, patch: Partial<RoutineExercise>) =>
     setRoutine({ ...routine, exercises: routine.exercises.map((e, j) => (j === i ? { ...e, ...patch } : e)) })
@@ -41,7 +44,7 @@ export default function RoutineEditor() {
     const j = i + d
     if (j < 0 || j >= list.length) return
     ;[list[i], list[j]] = [list[j], list[i]]
-    setRoutine({ ...routine, exercises: list })
+    setRoutine({ ...routine, exercises: normalizeSupersets(list) })
   }
 
   async function save() {
@@ -78,7 +81,8 @@ export default function RoutineEditor() {
         {routine.exercises.length === 0 && <Empty>Añade los ejercicios de esta rutina.</Empty>}
 
         {routine.exercises.map((re, i) => (
-          <Card key={re.id} className="p-3">
+          <Fragment key={re.id}>
+          <Card className={`p-3 ${ssPos[i] ? 'border-l-4 border-violet-400' : ''} ${ssPos[i] === 'middle' || ssPos[i] === 'last' ? '!mt-0' : ''}`}>
             <div className="flex items-center gap-2">
               <ExerciseThumb exercise={exMap.get(re.exerciseId)} />
               <div className="flex-1 font-semibold text-accent">{exMap.get(re.exerciseId)?.name ?? 'Ejercicio borrado'}</div>
@@ -93,7 +97,7 @@ export default function RoutineEditor() {
               </button>
               <button
                 className="px-1.5 text-red-600"
-                onClick={() => setRoutine({ ...routine, exercises: routine.exercises.filter((_, j) => j !== i) })}
+                onClick={() => setRoutine({ ...routine, exercises: normalizeSupersets(routine.exercises.filter((_, j) => j !== i)) })}
                 aria-label="Quitar"
               >
                 ✕
@@ -177,6 +181,17 @@ export default function RoutineEditor() {
               onChange={(e) => setEx(i, { notes: e.target.value })}
             />
           </Card>
+          {i < routine.exercises.length - 1 && (
+            <div className="!mt-0 flex justify-center">
+              <button
+                className={`my-1 rounded-full px-3 py-0.5 text-xs font-semibold ${linked(i) ? 'bg-violet-100 text-violet-700' : 'text-faint'}`}
+                onClick={() => setRoutine({ ...routine, exercises: toggleSupersetWithNext(routine.exercises, i) })}
+              >
+                {linked(i) ? '⛓ Superserie · separar' : '+ Superserie con el siguiente'}
+              </button>
+            </div>
+          )}
+          </Fragment>
         ))}
 
         <Button className="w-full" variant="secondary" onClick={() => setPicker({})}>

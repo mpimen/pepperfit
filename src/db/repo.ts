@@ -126,6 +126,7 @@ function buildWorkoutExercise(
     id: uid(),
     exerciseId,
     grip,
+    supersetId: re?.supersetId ?? null,
     restSeconds,
     notes: re?.notes ?? '',
     coach,
@@ -264,7 +265,9 @@ export async function finishWorkout(w: Workout): Promise<Workout> {
 /** ¿La estructura del entreno (ejercicios / nº series) difiere de la rutina? */
 export function routineDiffers(routine: Routine, w: Workout): boolean {
   if (routine.exercises.length !== w.exercises.length) return true
-  return routine.exercises.some((re, i) => !sameVariant(re, w.exercises[i]) || re.sets !== w.exercises[i].sets.length)
+  return routine.exercises.some(
+    (re, i) => !sameVariant(re, w.exercises[i]) || re.sets !== w.exercises[i].sets.length || (re.supersetId ?? null) !== (w.exercises[i].supersetId ?? null),
+  )
 }
 
 export async function updateRoutineFromWorkout(routineId: string, w: Workout) {
@@ -279,6 +282,7 @@ export async function updateRoutineFromWorkout(routineId: string, w: Workout) {
       id: existing?.id ?? uid(),
       exerciseId: we.exerciseId,
       grip: we.grip ?? null,
+      supersetId: we.supersetId ?? null,
       sets: we.sets.length,
       repsMin: existing?.repsMin ?? null,
       repsMax: existing?.repsMax ?? null,
@@ -299,6 +303,7 @@ export async function createRoutineFromWorkout(w: Workout, name: string) {
       id: uid(),
       exerciseId: we.exerciseId,
       grip: we.grip ?? null,
+      supersetId: we.supersetId ?? null,
       sets: we.sets.length,
       repsMin: null,
       repsMax: null,

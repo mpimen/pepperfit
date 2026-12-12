@@ -5,6 +5,7 @@ import { useExerciseMap, useSettings } from '../db/hooks'
 import {
   buildExercisesToAdd,
   regripExercise,
+  incrementFor,
   createRoutineFromWorkout,
   discardWorkout,
   finishWorkout,
@@ -17,6 +18,8 @@ import {
 } from '../db/repo'
 import type { Grip, SetType, Workout, WorkoutExercise, WorkoutSet } from '../db/types'
 import { GRIP_LABEL, gripsFor, sameVariant, variantName } from '../lib/variant'
+import { normalizeSupersets, restsAfter, supersetPositions, toggleSupersetWithNext } from '../lib/superset'
+import { warmupSets } from '../lib/warmup'
 import { formatClock } from '../lib/format'
 import { unlockAudio } from '../lib/alert'
 import { loadRest, saveRest, type RestState } from '../lib/rest'
@@ -98,6 +101,14 @@ export default function ActiveWorkout() {
   }, [])
 
   if (!w || !exMap) return <Spinner />
+  const ssPos = supersetPositions(w.exercises)
+  const linkedWithNext = (list: WorkoutExercise[], i: number) => !!list[i].supersetId && list[i].supersetId === list[i + 1]?.supersetId
+  const canWarmup = (i: number) => {
+    const ex = w.exercises[i]
+    if (ex.sets.some((s) => s.type === 'warmup')) return false
+    const first = ex.sets[0]
+    return (first?.weightKg ?? first?.target?.weightKg ?? first?.previous?.weightKg ?? 0) > 0
+  }
 
   const updateEx = (i: number, fn: (e: WorkoutExercise) => WorkoutExercise) =>
     update((w) => ({ ...w, exercises: w.exercises.map((e, j) => (j === i ? fn(e) : e)) }))
@@ -120,7 +131,19 @@ export default function ActiveWorkout() {
     celebrate({ ...set, weightKg, reps }, ex)
     // el audio solo se puede desbloquear dentro de un gesto del usuario (iOS): este tap es el momento
     unlockAudio()
-    if (ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds })
+    // en una superserie se pasa al siguiente ejercicio sin descanso; el calentamiento descansa como mucho 1 min
+    const rest = !restsAfter(w!.exercises, i) ? 0 : set.type === 'warmup' ? Math.min(ex.restSeconds, 60) : ex.restSeconds
+    if (rest > 0) setRest({ endsAt: Date.now() + rest * 1000, total: rest })
+  }
+
+  function addWarmup(i: number) {
+    const ex = w!.exercises[i]
+    const first = ex.sets.find((s) => s.type !== 'warmup')
+    const kg = first?.weightKg ?? first?.target?.weightKg ?? first?.previous?.weightKg ?? 0
+    const exercise = exMap!.get(ex.exerciseId)
+    const ramp = warmupSets(kg, exercise?.equipment, incrementFor(exercise, ex.exerciseId))
+    const sets: WorkoutSet[] = ramp.map((t) => ({ ...newSetFor({ ...ex, sets: [] }), type: 'warmup', previous: null, target: t }))
+    updateEx(i, (e) => ({ ...e, sets: [...sets, ...e.sets] }))
   }
 
   function celebrate(set: WorkoutSet, ex: WorkoutExercise) {
@@ -215,8 +238,15 @@ export default function ActiveWorkout() {
 
         {w.exercises.map((ex, i) => {
           let n = 0
+          const pos = ssPos[i]
           return (
-            <Card key={ex.id} className="overflow-hidden pb-3 pt-3">
+            <Card
+              key={ex.id}
+              className={`overflow-hidden pb-3 pt-3 ${pos ? 'border-l-4 border-violet-400' : ''} ${pos === 'middle' || pos === 'last' ? '!mt-1.5' : ''}`}
+            >
+              {pos === 'first' && (
+                <p className="mb-2 px-4 text-[11px] font-bold uppercase tracking-wide text-violet-600">Superserie · descansa al final de la vuelta</p>
+              )}
               <div className="flex items-center gap-3 px-4">
                 <ExerciseThumb exercise={exMap.get(ex.exerciseId)} size="md" />
                 <h3 className="flex-1 text-[17px] font-bold tracking-tight">{variantName(exMap.get(ex.exerciseId)?.name ?? 'Ejercicio borrado', ex.grip)}</h3>
@@ -316,6 +346,15 @@ export default function ActiveWorkout() {
           <ActionList
             actions={[
               { label: 'Cambiar ejercicio', onClick: () => (setPicker({ replace: menu.exIdx }), setMenu(null)) },
+              ...(menu.exIdx < w.exercises.length - 1
+                ? [
+                    {
+                      label: linkedWithNext(w.exercises, menu.exIdx) ? 'Separar de la superserie' : 'Superserie con el siguiente',
+                      onClick: () => (update((x) => ({ ...x, exercises: toggleSupersetWithNext(x.exercises, menu.exIdx) })), setMenu(null)),
+                    },
+                  ]
+                : []),
+              ...(canWarmup(menu.exIdx) ? [{ label: 'Añadir series de calentamiento', onClick: () => (addWarmup(menu.exIdx), setMenu(null)) }] : []),
               ...(menu.exIdx > 0
                 ? [{ label: 'Mover arriba', onClick: () => (moveEx(menu.exIdx, -1), setMenu(null)) }]
                 : []),
@@ -326,7 +365,7 @@ export default function ActiveWorkout() {
                 label: 'Quitar ejercicio',
                 danger: true,
                 onClick: () => {
-                  update((w) => ({ ...w, exercises: w.exercises.filter((_, j) => j !== menu.exIdx) }))
+                  update((w) => ({ ...w, exercises: normalizeSupersets(w.exercises.filter((_, j) => j !== menu.exIdx)) }))
                   setMenu(null)
                 },
               },
@@ -476,7 +515,7 @@ export default function ActiveWorkout() {
       const j = i + d
       if (j < 0 || j >= list.length) return w
       ;[list[i], list[j]] = [list[j], list[i]]
-      return { ...w, exercises: list }
+      return { ...w, exercises: normalizeSupersets(list) }
     })
   }
 }

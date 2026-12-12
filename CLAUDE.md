@@ -11,6 +11,8 @@ App web (PWA) para apuntar entrenos al estilo Hevy, con un apartado "Entrenador"
 - **Agarres:** cada ejercicio de rutina/entreno puede llevar agarre (`grip`); historial, récords, sugerencias y progresión van por *variante* = ejercicio + agarre (`lib/variant.ts`: `sameVariant`, `occurrenceOf`, `gripsFor`). Comparar ejercicios siempre con `sameVariant`, no solo por `exerciseId`.
 - **Partes del músculo:** `REGIONS`/`REGION_FOCUS` en `coach/muscles.ts` (pecho superior/medio/inferior, deltoides, etc.); desglose orientativo en *Plan*, no puntúa.
 - **Dibujo de cada ejercicio:** miniatura con la figura del Entrenador y los músculos que trabaja coloreados (principal fuerte, secundarios suaves; `components/MuscleIcon.tsx`, sale de `exerciseProfile`, vale también para ejercicios propios). Sin fotos reales a propósito: Marc quiere un único estilo dibujado. Se puede poner una foto propia a cualquier ejercicio desde su ficha (se reduce a 512 px y se guarda en la tabla `photos`) y gana al dibujo. `components/ExerciseThumb.tsx`.
+- **Superseries:** ejercicios seguidos con el mismo `supersetId` (rutina y entreno); solo se descansa al marcar una serie del último de la vuelta (`lib/superset.ts`; al mover o quitar, `normalizeSupersets`). Se unen desde el editor de rutinas o el menú ⋯ del ejercicio.
+- **Calentamiento automático:** menú ⋯ → "Añadir series de calentamiento": rampa 50/70/85 % del peso de trabajo redondeada al salto del material, barra ≥ 20 kg (`lib/warmup.ts`). Las series de calentamiento descansan como mucho 1 min y no cuentan en volumen, récords ni progresión.
 - **Temporizador de descanso** al marcar una serie; historial en calendario mensual con PRs; catálogo de ejercicios (incluye máquinas de gimnasio, sin marca) + ejercicios propios.
 - **Entrenador** (`/coach`, pestaña en `?tab=`): *Resumen* (próximos pasos de `coach/summary.ts`, esta semana hecho vs planificado y cuerpo hombre/mujer de `components/BodyMap.tsx` coloreado por valoración de cada músculo), *Ejercicios* (progresión agrupada por ejercicio+agarre con mini gráfica de 1RM) y *Plan* (series semanales por músculo planificadas y hechas desde el lunes con `loggedMuscleSets`, criterios con los cumplidos plegados y rutinas). Sin nota 0–100: "N de M criterios cumplidos" y cada criterio dice en qué se basa. Evidencia y decisiones en `docs/coach-evidence.md`.
 - **Ajustes:** tus datos (figura hombre/mujer, peso corporal; opcionales), objetivo (hipertrofia / fuerza / mixto), sugerencias de progresión, anotar esfuerzo (RIR opcional por serie), exportar/importar copia JSON, recordatorio de copia.
@@ -59,5 +61,5 @@ Cada push a `main` ejecuta `.github/workflows/deploy.yml` (tests → build → G
 - Hacer commit/push solo cuando Marc lo pida.
 
 ## Fuera de alcance / próximas fases
-Pendiente (solo si Marc lo pide): supersets, calculadora de discos, modo oscuro,
+Pendiente (solo si Marc lo pide): calculadora de discos, modo oscuro,
 importar desde Hevy, y cuentas + sincronización en la nube. No proponer backend ni login por iniciativa propia.
