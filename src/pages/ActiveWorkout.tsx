@@ -309,10 +309,13 @@ export default function ActiveWorkout() {
           )
         })}
 
-        <div className="space-y-2 pt-2">
+        <div className="pt-2">
           <Button className="w-full" onClick={() => setPicker({})}>
             + Añadir ejercicio
           </Button>
+        </div>
+        {/* separado del resto para no tocarlo sin querer */}
+        <div className="mt-10 border-t border-line pt-6 pb-4">
           <Button
             variant="danger"
             className="w-full"
