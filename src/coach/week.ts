@@ -56,6 +56,24 @@ export function referenceWeek(finished: Workout[], now: number): ReferenceWeek |
   return null
 }
 
+export interface RatedWeek extends ReferenceWeek {
+  /** es la semana en curso */
+  current: boolean
+}
+
+/**
+ * Semana que valora el Entrenador: la **actual** en cuanto llevas tantos entrenos como en la semana de referencia
+ * (ya la has completado); mientras tanto, la última semana completa. Así el número que ves es el de una semana entera
+ * y coincide con su barra en la gráfica de semanas.
+ */
+export function ratedWeek(finished: Workout[], now: number): RatedWeek | null {
+  const from = weekStart(now)
+  const current = finished.filter((w) => w.startedAt >= from).sort((a, b) => a.startedAt - b.startedAt)
+  const ref = referenceWeek(finished, now)
+  if (current.length && (!ref || current.length >= ref.workouts.length)) return { from, workouts: current, current: true }
+  return ref && { ...ref, current: false }
+}
+
 export interface WeekPlan {
   /** plan a usar en todo (anillos, Plan del Entrenador, "Hoy toca"); vacío = cada rutina una vez */
   items: WeekPlanItem[]

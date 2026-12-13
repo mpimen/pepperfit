@@ -23,6 +23,7 @@ export function MuscleHistorySheet({
   exMap,
   range,
   now,
+  highlight,
 }: {
   muscle: TrackedMuscle | null
   onClose: () => void
@@ -30,6 +31,8 @@ export function MuscleHistorySheet({
   exMap: Map<string, Exercise>
   range?: [number, number]
   now: number
+  /** lunes de la semana que valora el Entrenador (se marca en la gráfica) */
+  highlight?: number | null
 }) {
   const parts: readonly Region[] = muscle ? ((REGIONS as Partial<Record<TrackedMuscle, readonly Region[]>>)[muscle] ?? []) : []
   const history = useMemo(() => (muscle ? weeklyMuscleHistory(finished, exMap, muscle, WEEKS, now) : []), [muscle, finished, exMap, now])
@@ -61,6 +64,7 @@ export function MuscleHistorySheet({
         <div className="space-y-4 p-4">
           <WeekBars
             range={range}
+            highlight={highlight ?? undefined}
             bars={history.map((h) => ({ from: h.from, total: h.sets, parts: parts.map((r) => ({ value: h.regions[r] ?? 0, color: color(r) })) }))}
             legend={
               <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">

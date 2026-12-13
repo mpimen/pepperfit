@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { muscleFill } from './BodyMap'
 import type { Finding, Verdict } from '../coach/rating'
 import { formatSets, verdictTone } from '../coach/rating'
-import type { RegionSets, WeekMuscle } from '../coach/rating'
+import type { WeekMuscle } from '../coach/rating'
 
 const TONE = {
   good: { ring: 'stroke-done', text: 'text-good', bg: 'bg-done-soft' },
@@ -140,20 +141,17 @@ export function MuscleBars({
   range,
   unit = 'series/sem',
   done,
-  doneRegions,
   onSelect,
 }: {
   muscles: WeekMuscle[]
   range?: [number, number]
   unit?: string
-  /** series hechas esta semana: se dibujan debajo de lo planificado */
+  /** series de esta semana, si lo valorado es otra semana: se indican como texto */
   done?: Partial<Record<WeekMuscle['muscle'], number>>
-  /** series hechas esta semana por parte del músculo (según ejercicio y agarre) */
-  doneRegions?: RegionSets
   /** al tocar un músculo (p. ej. para ver su gráfica) */
   onSelect?: (m: WeekMuscle['muscle']) => void
 }) {
-  const max = Math.max(range ? range[1] * 1.3 : 0, ...muscles.map((m) => Math.max(m.sets, done?.[m.muscle] ?? 0)), 1)
+  const max = Math.max(range ? range[1] * 1.3 : 0, ...muscles.map((m) => m.sets), 1)
   const pct = (n: number) => `${(n / max) * 100}%`
   return (
     <div>
@@ -172,24 +170,16 @@ export function MuscleBars({
             </span>
             <div className="relative h-3.5 rounded-full bg-field">
               {range && <div className="absolute inset-y-0 rounded-sm bg-done/15" style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }} />}
-              <div className="absolute inset-y-0 left-0 rounded-full bg-muted" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0 }} />
-              {done && (
-                <div
-                  className="absolute -bottom-1.5 left-0 h-1 rounded-full bg-accent"
-                  style={{ width: done[m.muscle] ? `max(3px, ${pct(done[m.muscle]!)})` : 0 }}
-                  aria-label={`hecho esta semana: ${formatSets(done[m.muscle] ?? 0)}`}
-                />
-              )}
+              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: m.sets ? `max(4px, ${pct(m.sets)})` : 0, background: muscleFill({ muscle: m.muscle, level: range ? m.level : 'info', sets: m.sets }) }} />
             </div>
             <span className="text-right text-sm font-semibold tabular-nums">
               {formatSets(m.sets)}
               {range && <span className={`block text-[10px] font-medium ${barStatus(m).cls}`}>{barStatus(m).label}</span>}
             </span>
-            {m.sets > 0 && m.regions.length > 0 && (
+            {((m.sets > 0 && m.regions.length > 0) || done) && (
               <p className="col-start-2 col-end-4 -mt-1.5 text-[11px] leading-snug text-faint">
-                {m.regions
-                  .map((r) => `${r.region.replace(/^(Pecho|Deltoide|Tríceps|Bíceps|Glúteo) /, '')} ${doneRegions ? `${formatSets(doneRegions[r.region] ?? 0)}/` : ''}${formatSets(r.sets)}`)
-                  .join(' · ')}
+                {m.sets > 0 && m.regions.map((r) => `${r.region.replace(/^(Pecho|Deltoide|Tríceps|Bíceps|Glúteo) /, '')} ${formatSets(r.sets)}`).join(' · ')}
+                {done && <span className="text-muted">{m.sets > 0 && m.regions.length > 0 ? ' · ' : ''}esta semana llevas {formatSets(done[m.muscle] ?? 0)}</span>}
               </p>
             )}
           </div>
@@ -201,12 +191,7 @@ export function MuscleBars({
           Rango objetivo: {range[0]}–{range[1]} {unit}. Los secundarios cuentan media serie.
         </p>
       )}
-      {done && (
-        <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
-          <span className="inline-block h-1 w-5 rounded-full bg-accent" />
-          Hecho esta semana (desde el lunes).{doneRegions && ' En las partes: hecho/planificado.'}{onSelect && ' Toca un músculo para ver sus semanas.'}
-        </p>
-      )}
+      {onSelect && <p className="mt-1.5 text-xs text-muted">Color: verde en rango, naranja bajo, rojo muy bajo. Toca un músculo para ver sus semanas.</p>}
     </div>
   )
 }

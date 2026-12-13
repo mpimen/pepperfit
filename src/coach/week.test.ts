@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Routine, Workout } from '../db/types'
-import { nextRoutine, weekPlanFor, weekProgress } from './week'
+import { nextRoutine, ratedWeek, weekPlanFor, weekProgress } from './week'
 
 const day = (d: number) => new Date(2026, 11, d, 18).getTime()
 const now = day(12) // sábado 12 dic 2026; la semana empieza el lunes 7
@@ -68,5 +68,16 @@ describe('semana de referencia', () => {
     expect(p.items).toEqual([{ routineId: 'Torso', timesPerWeek: 2 }, { routineId: 'Pierna', timesPerWeek: 1 }, { routineId: 'Brazo', timesPerWeek: 1 }])
     expect(weekPlanFor([{ routineId: 'Torso', timesPerWeek: 3 }], routines, last, now).source).toBe('saved')
     expect(weekPlanFor([], routines, [], now).source).toBe('default')
+  })
+})
+
+describe('semana que se valora', () => {
+  const last = [workout('A', 0), workout('B', 2), workout('A', 4)] // 3 entrenos la semana del 30 nov
+  it('la pasada mientras la actual no está completa; la actual en cuanto llevas los mismos entrenos', () => {
+    expect(ratedWeek([...last, workout('A', 7)], now)?.current).toBe(false)
+    const r = ratedWeek([...last, workout('A', 7), workout('B', 9), workout('A', 11)], now)
+    expect(r?.current).toBe(true)
+    expect(r?.workouts).toHaveLength(3)
+    expect(ratedWeek([], now)).toBeNull()
   })
 })
