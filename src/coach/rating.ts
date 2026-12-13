@@ -223,6 +223,10 @@ export interface WeekRating {
   muscles: WeekMuscle[]
   range: [number, number]
   sessions: number
+  /** 'logged': series apuntadas en la semana `from`; 'planned': rutinas × plan (aún no hay semanas con entrenos) */
+  basis: 'logged' | 'planned'
+  /** lunes de la semana valorada (solo con basis 'logged') */
+  from: number | null
 }
 
 /** Plan efectivo: el guardado (sin rutinas borradas) o, si está vacío, todas las rutinas × 1. */
@@ -258,30 +262,47 @@ export function sessionVolume(routine: Routine, last: Workout | undefined, exMap
 }
 
 /**
- * Valora la semana. Cada sesión del plan cuenta lo que hiciste la última vez en esa rutina (`finished`); sin entrenos
- * de la rutina, su plantilla. Así lo planificado casa con lo que de verdad haces.
+ * Valora la semana. Con `logged` (la semana de referencia: lunes y sus entrenos) cuenta **las series apuntadas** de esa
+ * semana, las mismas que enseña la gráfica de semanas de cada músculo. Sin semanas con entrenos, valora el plan
+ * (plantillas de las rutinas × veces por semana).
  */
-export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<string, Exercise>, goal: Goal, finished: Workout[] = []): WeekRating {
+export function rateWeek(
+  plan: WeekPlanItem[],
+  routines: Routine[],
+  exMap: Map<string, Exercise>,
+  goal: Goal,
+  logged?: { from: number; workouts: Workout[] } | null,
+): WeekRating {
   const cfg = GOALS[goal]
   const [lo, hi] = cfg.weeklySets
-  const items = effectivePlan(plan, routines)
-  const byId = new Map(routines.map((r) => [r.id, r]))
   const total = emptyMuscles()
   const freq = emptyMuscles()
-  const regionTotal: Partial<Record<Region, number>> = {}
-  const last = lastSessions(finished)
+  let regionTotal: Partial<Record<Region, number>> = {}
   let sessions = 0
-  for (const it of items) {
-    const r = byId.get(it.routineId)
-    if (!r) continue
-    sessions += it.timesPerWeek
-    const vol = sessionVolume(r, last.get(r.id), exMap)
-    const m = vol.muscles
-    for (const [region, n] of Object.entries(vol.regions) as [Region, number][])
-      regionTotal[region] = (regionTotal[region] ?? 0) + n * it.timesPerWeek
-    for (const k of TRACKED_MUSCLES) {
-      total[k] += m[k] * it.timesPerWeek
-      if (m[k] >= 2) freq[k] += it.timesPerWeek
+  const basis: WeekRating['basis'] = logged && logged.workouts.length ? 'logged' : 'planned'
+  const basisFrom = basis === 'logged' ? logged!.from : null
+  if (logged && logged.workouts.length) {
+    sessions = logged.workouts.length
+    const m = loggedMuscleSets(logged.workouts, exMap, -Infinity, Infinity)
+    regionTotal = loggedRegionSets(logged.workouts, exMap, -Infinity, Infinity)
+    for (const k of TRACKED_MUSCLES) total[k] = m[k]
+    for (const w of logged.workouts) {
+      const one = loggedMuscleSets([w], exMap, -Infinity, Infinity)
+      for (const k of TRACKED_MUSCLES) if (one[k] >= 2) freq[k]++
+    }
+  } else {
+    const byId = new Map(routines.map((r) => [r.id, r]))
+    for (const it of effectivePlan(plan, routines)) {
+      const r = byId.get(it.routineId)
+      if (!r) continue
+      sessions += it.timesPerWeek
+      const m = routineMuscleSets(r, exMap)
+      for (const [region, n] of Object.entries(routineRegionSets(r, exMap)) as [Region, number][])
+        regionTotal[region] = (regionTotal[region] ?? 0) + n * it.timesPerWeek
+      for (const k of TRACKED_MUSCLES) {
+        total[k] += m[k] * it.timesPerWeek
+        if (m[k] >= 2) freq[k] += it.timesPerWeek
+      }
     }
   }
 
@@ -296,7 +317,7 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
   const f: Finding[] = []
   if (sessions === 0) {
     // sin plan no hay nada que juzgar: no se inventa una nota
-    return { verdict: { met: 0, total: 0 }, findings: [{ level: 'info', title: 'Aún no hay rutinas en tu semana', detail: 'Crea rutinas y marca cuántas veces haces cada una para ver el reparto por músculo.' }], muscles, range: [lo, hi], sessions }
+    return { verdict: { met: 0, total: 0 }, findings: [{ level: 'info', title: 'Aún no hay rutinas en tu semana', detail: 'Crea rutinas y marca cuántas veces haces cada una para ver el reparto por músculo.' }], muscles, range: [lo, hi], sessions, basis, from: basisFrom }
   }
 
   // Un criterio por músculo principal: series semanales dentro del rango del objetivo
@@ -347,7 +368,7 @@ export function rateWeek(plan: WeekPlanItem[], routines: Routine[], exMap: Map<s
       why: 'Reparto por partes según biomecánica y algunos estudios de hipertrofia regional; orientativo.',
     })
 
-  return { verdict: verdict(f), findings: f, muscles, range: [lo, hi], sessions }
+  return { verdict: verdict(f), findings: f, muscles, range: [lo, hi], sessions, basis, from: basisFrom }
 }
 
 /** Partes de músculo que conviene vigilar: las que los ejercicios básicos apenas trabajan. */

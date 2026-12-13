@@ -41,9 +41,9 @@ describe('partes según el agarre', () => {
   })
 
   it('jalón abierto carga espalda alta; cerrado, dorsal', () => {
-    expect(exerciseRegions(undefined, 'lat-pulldown', 'abierto')['Espalda alta']).toBeGreaterThan(0)
+    expect(exerciseRegions(undefined, 'lat-pulldown', 'abierto')['Espalda media']).toBeGreaterThan(0)
     expect(exerciseRegions(undefined, 'lat-pulldown', 'cerrado')).toMatchObject({ Dorsal: 1 })
-    expect(exerciseRegions(undefined, 'lat-pulldown', 'cerrado')['Espalda alta']).toBeUndefined()
+    expect(exerciseRegions(undefined, 'lat-pulldown', 'cerrado')['Espalda media']).toBeUndefined()
   })
 
   it('curl con cuerda o martillo → braquial; banca cerrada suma tríceps lateral', () => {

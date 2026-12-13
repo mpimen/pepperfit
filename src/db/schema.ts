@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Exercise, ExercisePhoto, Routine, Workout } from './types'
+import type { Exercise, ExercisePhoto, MuscleGroup, Routine, Workout } from './types'
 import { SEED_EXERCISES } from './seed-exercises'
 
 export interface SettingRow {
@@ -16,7 +16,20 @@ export type PepperDB = Dexie & {
 }
 
 /** Añade los ejercicios del catálogo que no existan todavía (por id). */
+/** Grupos musculares corregidos en el catálogo: [id, valor antiguo, valor nuevo]. */
+export const SEED_MUSCLE_FIXES: [id: string, from: MuscleGroup, to: MuscleGroup][] = [
+  ['hip-adduction', 'Cuádriceps', 'Aductores'],
+  ['shrug', 'Espalda', 'Trapecio'],
+  ['back-extension', 'Espalda', 'Lumbar'],
+  ['back-extension-machine', 'Espalda', 'Lumbar'],
+]
+
 export async function ensureSeedExercises(db: PepperDB) {
+  // corrige el grupo de ejercicios del catálogo que siguen con el valor antiguo (no pisa los que hayas editado)
+  for (const [id, from, to] of SEED_MUSCLE_FIXES) {
+    const ex = await db.exercises.get(id)
+    if (ex && !ex.isCustom && ex.muscleGroup === from) await db.exercises.update(id, { muscleGroup: to })
+  }
   const have = new Set(await db.exercises.toCollection().primaryKeys())
   const now = Date.now()
   const missing = SEED_EXERCISES.filter(([id]) => !have.has(id)).map(([id, name, muscleGroup, equipment]) => ({

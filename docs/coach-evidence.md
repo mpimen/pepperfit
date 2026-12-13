@@ -49,3 +49,7 @@ frecuencia de 1 vez por semana (con el volumen igualado el efecto parece pequeñ
 - Coleman M et al. Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. 2024.
 
 No existe ningún plugin o skill de entrenamiento en los marketplaces configurados (busqué fitness, strength, workout, training, hypertrophy, gym, coach…); la base es esta literatura.
+
+## Músculos añadidos (aductores, trapecio, lumbar)
+- Se cuentan aparte en vez de mezclarlos en cuádriceps o espalda: aductores en máquina → aductores; encogimientos → trapecio; hiperextensiones y extensión lumbar → lumbar. Sentadillas, zancadas y búlgaras suman 0,5 a aductores (el aductor mayor trabaja en la sentadilla profunda; Kubo et al. 2019 vio hipertrofia de aductores con sentadilla); peso muerto y remos suman lumbar/trapecio como secundarios. Son **opcionales (`info`)**: no hay rango de series semanales con respaldo para ellos, así que no puntúan.
+- La valoración semanal usa las series **apuntadas** en la última semana completa con entrenos (lo que de verdad hiciste), no las plantillas de las rutinas; las plantillas solo se usan si aún no hay ninguna semana con entrenos.

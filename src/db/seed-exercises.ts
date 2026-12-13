@@ -25,7 +25,7 @@ export const SEED_EXERCISES: [id: string, name: string, muscle: MuscleGroup, equ
   ['t-bar-row', 'Remo en T', 'Espalda', 'Barra'],
   ['machine-row', 'Remo en máquina', 'Espalda', 'Máquina'],
   ['straight-arm-pulldown', 'Pullover en polea', 'Espalda', 'Polea'],
-  ['back-extension', 'Hiperextensiones', 'Espalda', 'Peso corporal'],
+  ['back-extension', 'Hiperextensiones', 'Lumbar', 'Peso corporal'],
   // Hombros
   ['overhead-press', 'Press militar', 'Hombros', 'Barra'],
   ['db-shoulder-press', 'Press de hombro con mancuernas', 'Hombros', 'Mancuernas'],
@@ -36,7 +36,7 @@ export const SEED_EXERCISES: [id: string, name: string, muscle: MuscleGroup, equ
   ['rear-delt-fly', 'Pájaros (deltoides posterior)', 'Hombros', 'Mancuernas'],
   ['face-pull', 'Face pull', 'Hombros', 'Polea'],
   ['upright-row', 'Remo al mentón', 'Hombros', 'Barra'],
-  ['shrug', 'Encogimientos', 'Espalda', 'Mancuernas'],
+  ['shrug', 'Encogimientos', 'Trapecio', 'Mancuernas'],
   // Bíceps
   ['barbell-curl', 'Curl con barra', 'Bíceps', 'Barra'],
   ['ez-curl', 'Curl con barra Z', 'Bíceps', 'Barra'],
@@ -69,7 +69,7 @@ export const SEED_EXERCISES: [id: string, name: string, muscle: MuscleGroup, equ
   ['hip-thrust', 'Hip thrust', 'Glúteos', 'Barra'],
   ['glute-kickback', 'Patada de glúteo en polea', 'Glúteos', 'Polea'],
   ['hip-abduction', 'Abductores en máquina', 'Glúteos', 'Máquina'],
-  ['hip-adduction', 'Aductores en máquina', 'Cuádriceps', 'Máquina'],
+  ['hip-adduction', 'Aductores en máquina', 'Aductores', 'Máquina'],
   ['standing-calf-raise', 'Elevación de gemelos de pie', 'Gemelos', 'Máquina'],
   ['seated-calf-raise', 'Elevación de gemelos sentado', 'Gemelos', 'Máquina'],
   // Core
@@ -89,7 +89,7 @@ export const SEED_EXERCISES: [id: string, name: string, muscle: MuscleGroup, equ
   ['diverging-lat-pulldown', 'Jalón divergente en máquina', 'Espalda', 'Máquina'],
   ['diverging-seated-row', 'Remo sentado divergente', 'Espalda', 'Máquina'],
   ['assisted-pull-up', 'Dominadas asistidas', 'Espalda', 'Máquina'],
-  ['back-extension-machine', 'Extensión lumbar en máquina', 'Espalda', 'Máquina'],
+  ['back-extension-machine', 'Extensión lumbar en máquina', 'Lumbar', 'Máquina'],
   ['low-row-plate', 'Remo bajo con discos', 'Espalda', 'Máquina'],
   ['incline-lever-row', 'Remo inclinado con palanca', 'Espalda', 'Máquina'],
   ['high-row', 'Remo alto con palanca', 'Espalda', 'Máquina'],

@@ -11,7 +11,10 @@ export const MUSCLE_GROUPS = [
   'Isquiotibiales',
   'Glúteos',
   'Gemelos',
+  'Aductores',
   'Abdominales',
+  'Trapecio',
+  'Lumbar',
   'Cuerpo completo',
   'Cardio',
 ] as const

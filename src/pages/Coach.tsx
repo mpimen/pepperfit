@@ -7,7 +7,7 @@ import { nextSteps, type NextStep, type ProgressEntry } from '../coach/summary'
 import { ADVICE, effectivePlan, formatSets, loggedMuscleSets, loggedRegionSets, rateRoutine, rateWeek, VOLUME_WHY, type MuscleSets, type RegionSets, type WeekMuscle, type WeekRating } from '../coach/rating'
 import { MuscleHistorySheet } from '../components/MuscleHistory'
 import { weekStart } from '../lib/calendar'
-import { weekPlanFor, weekProgress, type WeekPlan } from '../coach/week'
+import { referenceWeek, weekPlanFor, weekProgress, type WeekPlan } from '../coach/week'
 import { ProgressRings } from '../components/ProgressRings'
 import { FindingList, MuscleBars, VerdictChip, VerdictRing } from '../components/coach'
 import { KIND_STYLE } from '../components/CoachPill'
@@ -43,9 +43,11 @@ export default function Coach() {
   )
   const [now] = useState(() => Date.now())
   const plan = useMemo(() => (routines && settings && finished ? weekPlanFor(settings.weekPlan, routines, finished, now) : null), [routines, settings, finished, now])
+  // se valoran las series apuntadas de la semana de referencia (las mismas que la gráfica de cada músculo)
+  const ref = useMemo(() => (finished ? referenceWeek(finished, now) : null), [finished, now])
   const week = useMemo(
-    () => (routines && exMap && settings && plan ? rateWeek(plan.items, routines, exMap, settings.goal, finished!) : null),
-    [routines, exMap, settings, plan, finished],
+    () => (routines && exMap && settings && plan ? rateWeek(plan.items, routines, exMap, settings.goal, ref) : null),
+    [routines, exMap, settings, plan, ref],
   )
 
   const thisWeek = weekStart(now)
@@ -148,7 +150,9 @@ function progressEntries({ routines, exMap, settings, finished }: Pick<Ctx, 'rou
 const TONE_DOT: Record<NextStep['tone'], string> = { good: 'bg-done', warn: 'bg-warn-fill', bad: 'bg-bad' }
 
 function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek, thisWeek, routines, plan, doneRegions, showChart }: Ctx) {
-  const steps = nextSteps(entries, week, 3, lastWeek)
+  // si la semana valorada ya es la pasada, el aviso "la semana pasada hiciste pocas…" repetiría los criterios
+  const missedRef = finished.length === 0 || (week.basis === 'logged' && week.from === weekStart(thisWeek - 1)) ? undefined : lastWeek
+  const steps = nextSteps(entries, week, 3, missedRef)
   const [selected, setSelected] = useState<TrackedMuscle | null>(null)
   const sex = settings.sex ?? 'hombre'
   const sel = selected ? week.muscles.find((m) => m.muscle === selected) : undefined
@@ -205,8 +209,8 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
       <Card className="p-4">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold tracking-tight">Tu plan por músculo</h2>
-            <p className="text-xs text-muted">Color según las series semanales que planificas. Toca uno para ver lo hecho.</p>
+            <h2 className="text-lg font-bold tracking-tight">Tu cuerpo, músculo a músculo</h2>
+            <p className="text-xs text-muted">Color según las series {weekBasisLabel(week)}. Toca uno para ver el detalle.</p>
           </div>
           <div className="flex shrink-0 rounded-lg bg-field p-0.5 text-xs font-semibold" role="group" aria-label="Figura">
             {(['hombre', 'mujer'] as const).map((x) => (
@@ -224,7 +228,7 @@ function SummaryTab({ entries, week, settings, finished, setTab, done, lastWeek,
         <BodyMap muscles={week.muscles} sex={sex} selected={selected} onSelect={(m) => setSelected(selected === m ? null : m)} />
         <Legend />
         <div className="mt-3 min-h-[5.5rem] rounded-xl bg-field p-3" aria-live="polite">
-          {sel ? <MuscleDetail m={sel} range={week.range} done={done[sel.muscle]} doneRegions={doneRegions} onChart={() => showChart(sel.muscle)} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
+          {sel ? <MuscleDetail m={sel} range={week.range} done={done[sel.muscle]} doneRegions={doneRegions} onChart={() => showChart(sel.muscle)} basisLabel={weekBasisLabel(week)} /> : <p className="py-4 text-center text-sm text-faint">Toca un músculo para ver su valoración.</p>}
         </div>
       </Card>
     </div>
@@ -253,7 +257,7 @@ function Legend() {
   )
 }
 
-function MuscleDetail({ m, range, done, doneRegions, onChart }: { m: WeekMuscle; range: [number, number]; done: number; doneRegions: RegionSets; onChart: () => void }) {
+function MuscleDetail({ m, range, done, doneRegions, onChart, basisLabel }: { m: WeekMuscle; range: [number, number]; done: number; doneRegions: RegionSets; onChart: () => void; basisLabel: string }) {
   const [why, setWhy] = useState(false)
   const major = m.level !== 'info'
   return (
@@ -265,16 +269,19 @@ function MuscleDetail({ m, range, done, doneRegions, onChart }: { m: WeekMuscle;
         </span>
       </div>
       <p className="mt-1 text-sm text-ink-2">
-        <b className="tabular-nums">{formatSets(m.sets)}</b> series/semana{major && ` · objetivo ${range[0]}–${range[1]}`}
-        {m.frequency > 0 && ` · ${m.frequency}×/semana`}
+        <b className="tabular-nums">{formatSets(m.sets)}</b> series {basisLabel}{major && ` · objetivo ${range[0]}–${range[1]}`}
+        {m.frequency > 0 && ` · ${m.frequency} ${m.frequency === 1 ? 'día' : 'días'}`}
       </p>
+      {m.sets > 0 && m.regions.length > 0 && <p className="mt-1 text-xs text-muted">{m.regions.map((r) => `${r.region} ${formatSets(r.sets)}`).join(' · ')}</p>}
       <p className="mt-1 text-sm text-ink-2">
-        Esta semana llevas <b className="tabular-nums">{formatSets(done)}</b>
-        {m.sets > 0 ? ` de ${formatSets(m.sets)} planificadas` : ''}.
+        Esta semana (desde el lunes) llevas <b className="tabular-nums">{formatSets(done)}</b>.
       </p>
-      {m.sets > 0 && m.regions.length > 0 && (
+      {done > 0 && m.regions.length > 0 && (
         <p className="mt-1 text-xs text-muted">
-          {m.regions.map((r) => `${r.region} ${formatSets(doneRegions[r.region] ?? 0)}/${formatSets(r.sets)}`).join(' · ')} (hecho/planificado)
+          {m.regions
+            .filter((r) => doneRegions[r.region])
+            .map((r) => `${r.region} ${formatSets(doneRegions[r.region]!)}`)
+            .join(' · ')}
         </p>
       )}
       <button className="mt-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent" onClick={onChart}>
@@ -299,7 +306,12 @@ function MuscleDetail({ m, range, done, doneRegions, onChart }: { m: WeekMuscle;
   )
 }
 
-function WeekTab({ routines, week, done, plan, doneRegions, showChart }: Ctx) {
+/** "la semana del 30 nov" o "planificadas". */
+function weekBasisLabel(week: WeekRating): string {
+  return week.basis === 'logged' ? `la semana del ${formatShortDate(week.from!).replace(/ \d{4}$/, '')}` : 'planificadas'
+}
+
+function WeekTab({ routines, week, done, plan, showChart }: Ctx) {
   const effective = effectivePlan(plan.items, routines)
   const times = (id: string) => effective.find((p) => p.routineId === id)?.timesPerWeek ?? 0
   const setTimes = (id: string, n: number) => {
@@ -313,7 +325,7 @@ function WeekTab({ routines, week, done, plan, doneRegions, showChart }: Ctx) {
         <div className="min-w-0">
           <h2 className="text-lg font-bold tracking-tight">Tu semana</h2>
           <p className="text-sm text-muted">
-            {week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'}
+            {week.basis === 'logged' ? `${week.sessions} ${week.sessions === 1 ? 'entreno' : 'entrenos'} ${weekBasisLabel(week)}` : `${week.sessions} ${week.sessions === 1 ? 'sesión planificada' : 'sesiones planificadas'}`}
             {week.verdict.total > 0 ? ` · ${week.verdict.met} de ${week.verdict.total} criterios cumplidos (series semanales por músculo)` : ' · marca abajo cuántas veces haces cada rutina'}
           </p>
         </div>
@@ -321,8 +333,13 @@ function WeekTab({ routines, week, done, plan, doneRegions, showChart }: Ctx) {
 
       <Card className="p-4">
         <h3 className="font-bold">Series semanales por músculo</h3>
-        <p className="mb-3 text-xs text-muted">Gris: tu semana habitual (lo que hiciste la última vez en cada rutina × veces por semana). Rojo: hecho esta semana. El calentamiento no cuenta.</p>
-        <MuscleBars muscles={week.muscles} range={week.range} done={done} doneRegions={doneRegions} onSelect={showChart} />
+        <p className="mb-3 text-xs text-muted">
+          {week.basis === 'logged'
+            ? `Gris: series que apuntaste ${weekBasisLabel(week)} (la última semana completa; es la que se valora). Rojo: esta semana, desde el lunes.`
+            : 'Gris: planificado en tus rutinas (aún no hay semanas completas con entrenos). Rojo: esta semana, desde el lunes.'}{' '}
+          El calentamiento no cuenta.
+        </p>
+        <MuscleBars muscles={week.muscles} range={week.range} done={done} onSelect={showChart} />
       </Card>
 
       <Card className="p-4">

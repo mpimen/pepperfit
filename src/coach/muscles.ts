@@ -13,10 +13,13 @@ export const TRACKED_MUSCLES = [
   'Gemelos',
   'Abdominales',
   'Antebrazo',
+  'Aductores',
+  'Trapecio',
+  'Lumbar',
 ] as const satisfies readonly MuscleGroup[]
 export type TrackedMuscle = (typeof TRACKED_MUSCLES)[number]
 
-/** Músculos "grandes" a los que se exige volumen semanal mínimo. Antebrazo/gemelos/abs son opcionales. */
+/** Músculos "grandes" a los que se exige volumen semanal mínimo. Antebrazo, gemelos, abdominales, aductores, trapecio y lumbar son opcionales. */
 export const MAJOR_MUSCLES: TrackedMuscle[] = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Isquiotibiales', 'Glúteos']
 
 export type MuscleWeights = Partial<Record<TrackedMuscle, number>>
@@ -43,18 +46,19 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'push-up': P({ Pecho: 1, Tríceps: 0.5, Hombros: 0.5 }, true),
   dips: P({ Pecho: 1, Tríceps: 1, Hombros: 0.5 }, true),
 
-  deadlift: P({ Espalda: 1, Isquiotibiales: 1, Glúteos: 1, Antebrazo: 0.5 }, true, true),
+  deadlift: P({ Espalda: 1, Isquiotibiales: 1, Glúteos: 1, Lumbar: 1, Trapecio: 0.5, Antebrazo: 0.5 }, true, true),
   'pull-up': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'chin-up': P({ Espalda: 1, Bíceps: 1 }, true),
   'lat-pulldown': P({ Espalda: 1, Bíceps: 0.5 }, true),
-  'barbell-row': P({ Espalda: 1, Bíceps: 0.5, Hombros: 0.5 }, true),
+  'barbell-row': P({ Espalda: 1, Bíceps: 0.5, Hombros: 0.5, Lumbar: 0.5 }, true),
   'db-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'seated-cable-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
-  't-bar-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
+  't-bar-row': P({ Espalda: 1, Bíceps: 0.5, Lumbar: 0.5 }, true),
   'machine-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'straight-arm-pulldown': P({ Espalda: 1 }),
-  'back-extension': P({ Espalda: 0.5, Glúteos: 0.5, Isquiotibiales: 0.5 }, false, true),
-  shrug: P({ Espalda: 1 }),
+  'back-extension': P({ Lumbar: 1, Glúteos: 0.5, Isquiotibiales: 0.5 }, false, true),
+  'back-extension-machine': P({ Lumbar: 1, Glúteos: 0.5 }, false, true),
+  shrug: P({ Trapecio: 1 }),
 
   'overhead-press': P({ Hombros: 1, Tríceps: 0.5 }, true),
   'db-shoulder-press': P({ Hombros: 1, Tríceps: 0.5 }, true),
@@ -63,8 +67,8 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'cable-lateral-raise': P({ Hombros: 1 }),
   'front-raise': P({ Hombros: 1 }),
   'rear-delt-fly': P({ Hombros: 1 }),
-  'face-pull': P({ Hombros: 1, Espalda: 0.5 }),
-  'upright-row': P({ Hombros: 1, Espalda: 0.5 }),
+  'face-pull': P({ Hombros: 1, Espalda: 0.5, Trapecio: 0.5 }),
+  'upright-row': P({ Hombros: 1, Trapecio: 1 }),
 
   'barbell-curl': P({ Bíceps: 1, Antebrazo: 0.5 }),
   'ez-curl': P({ Bíceps: 1, Antebrazo: 0.5 }),
@@ -81,22 +85,22 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'db-kickback': P({ Tríceps: 1 }),
   'wrist-curl': P({ Antebrazo: 1 }),
 
-  squat: P({ Cuádriceps: 1, Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
-  'front-squat': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
+  squat: P({ Cuádriceps: 1, Glúteos: 1, Aductores: 0.5, Isquiotibiales: 0.5 }, true, true),
+  'front-squat': P({ Cuádriceps: 1, Glúteos: 0.5, Aductores: 0.5 }, true, true),
   'hack-squat': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
   'leg-press': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
   'leg-extension': P({ Cuádriceps: 1 }, false, true),
-  'bulgarian-split-squat': P({ Cuádriceps: 1, Glúteos: 1 }, true, true),
-  lunge: P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
-  'goblet-squat': P({ Cuádriceps: 1, Glúteos: 0.5 }, true, true),
-  'romanian-deadlift': P({ Isquiotibiales: 1, Glúteos: 1, Espalda: 0.5 }, true, true),
-  'db-romanian-deadlift': P({ Isquiotibiales: 1, Glúteos: 1 }, true, true),
+  'bulgarian-split-squat': P({ Cuádriceps: 1, Glúteos: 1, Aductores: 0.5 }, true, true),
+  lunge: P({ Cuádriceps: 1, Glúteos: 0.5, Aductores: 0.5 }, true, true),
+  'goblet-squat': P({ Cuádriceps: 1, Glúteos: 0.5, Aductores: 0.5 }, true, true),
+  'romanian-deadlift': P({ Isquiotibiales: 1, Glúteos: 1, Lumbar: 0.5 }, true, true),
+  'db-romanian-deadlift': P({ Isquiotibiales: 1, Glúteos: 1, Lumbar: 0.5 }, true, true),
   'lying-leg-curl': P({ Isquiotibiales: 1 }, false, true),
   'seated-leg-curl': P({ Isquiotibiales: 1 }, false, true),
   'hip-thrust': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
   'glute-kickback': P({ Glúteos: 1 }, false, true),
   'hip-abduction': P({ Glúteos: 1 }, false, true),
-  'hip-adduction': P({ Cuádriceps: 0.5 }, false, true),
+  'hip-adduction': P({ Aductores: 1 }, false, true),
   'standing-calf-raise': P({ Gemelos: 1 }, false, true),
   'seated-calf-raise': P({ Gemelos: 1 }, false, true),
 
@@ -115,7 +119,7 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'assisted-pull-up': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'low-row-plate': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'incline-lever-row': P({ Espalda: 1, Bíceps: 0.5 }, true),
-  'high-row': P({ Espalda: 1, Bíceps: 0.5, Hombros: 0.5 }, true),
+  'high-row': P({ Espalda: 1, Bíceps: 0.5, Hombros: 0.5, Trapecio: 0.5 }, true),
   't-bar-row-machine': P({ Espalda: 1, Bíceps: 0.5 }, true),
   'converging-shoulder-press': P({ Hombros: 1, Tríceps: 0.5 }, true),
   'assisted-dips': P({ Tríceps: 1, Pecho: 0.5, Hombros: 0.5 }, true),
@@ -125,8 +129,8 @@ const PROFILES: Record<string, ExerciseProfile> = {
   'standing-hip-thrust-machine': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
 
   'kettlebell-swing': P({ Glúteos: 1, Isquiotibiales: 0.5 }, true, true),
-  'farmers-walk': P({ Antebrazo: 1, Espalda: 0.5 }, true),
-  'power-clean': P({ Glúteos: 0.5, Cuádriceps: 0.5, Isquiotibiales: 0.5, Espalda: 0.5 }, true, true),
+  'farmers-walk': P({ Antebrazo: 1, Trapecio: 1 }, true),
+  'power-clean': P({ Glúteos: 0.5, Cuádriceps: 0.5, Isquiotibiales: 0.5, Trapecio: 1, Lumbar: 0.5 }, true, true),
 }
 
 /**
@@ -135,7 +139,7 @@ const PROFILES: Record<string, ExerciseProfile> = {
  */
 export const REGIONS = {
   Pecho: ['Pecho superior', 'Pecho medio', 'Pecho inferior'],
-  Espalda: ['Dorsal', 'Espalda alta', 'Lumbar'],
+  Espalda: ['Dorsal', 'Espalda media'],
   Hombros: ['Deltoide anterior', 'Deltoide lateral', 'Deltoide posterior'],
   Bíceps: ['Bíceps cabeza larga', 'Bíceps cabeza corta', 'Braquial'],
   Tríceps: ['Tríceps cabeza larga', 'Tríceps cabezas lateral y medial'],
@@ -164,29 +168,26 @@ export const REGION_FOCUS: Record<string, Region[]> = {
   'close-grip-bench': ['Pecho medio', 'Deltoide anterior'],
   'assisted-dips': ['Pecho inferior', 'Deltoide anterior'],
 
-  deadlift: ['Lumbar', 'Espalda alta', 'Glúteo mayor'],
+  deadlift: ['Espalda media', 'Glúteo mayor'],
   'pull-up': ['Dorsal'],
   'chin-up': ['Dorsal'],
   'lat-pulldown': ['Dorsal'],
   'diverging-lat-pulldown': ['Dorsal'],
   'assisted-pull-up': ['Dorsal'],
   'straight-arm-pulldown': ['Dorsal'],
-  'barbell-row': ['Dorsal', 'Espalda alta', 'Deltoide posterior'],
+  'barbell-row': ['Dorsal', 'Espalda media', 'Deltoide posterior'],
   'db-row': ['Dorsal'],
-  'seated-cable-row': ['Dorsal', 'Espalda alta'],
-  't-bar-row': ['Dorsal', 'Espalda alta'],
-  't-bar-row-machine': ['Dorsal', 'Espalda alta'],
-  'machine-row': ['Dorsal', 'Espalda alta'],
-  'diverging-seated-row': ['Dorsal', 'Espalda alta'],
+  'seated-cable-row': ['Dorsal', 'Espalda media'],
+  't-bar-row': ['Dorsal', 'Espalda media'],
+  't-bar-row-machine': ['Dorsal', 'Espalda media'],
+  'machine-row': ['Dorsal', 'Espalda media'],
+  'diverging-seated-row': ['Dorsal', 'Espalda media'],
   'low-row-plate': ['Dorsal'],
-  'incline-lever-row': ['Dorsal', 'Espalda alta'],
-  'high-row': ['Espalda alta', 'Deltoide posterior'],
-  'back-extension': ['Lumbar', 'Glúteo mayor'],
-  'back-extension-machine': ['Lumbar'],
-  shrug: ['Espalda alta'],
-  'romanian-deadlift': ['Lumbar', 'Glúteo mayor'],
-  'farmers-walk': ['Espalda alta'],
-  'power-clean': ['Espalda alta', 'Glúteo mayor'],
+  'incline-lever-row': ['Dorsal', 'Espalda media'],
+  'high-row': ['Espalda media', 'Deltoide posterior'],
+  'back-extension': ['Glúteo mayor'],
+  'romanian-deadlift': ['Glúteo mayor'],
+  'power-clean': ['Glúteo mayor'],
 
   'overhead-press': ['Deltoide anterior', 'Deltoide lateral'],
   'db-shoulder-press': ['Deltoide anterior', 'Deltoide lateral'],
@@ -198,8 +199,8 @@ export const REGION_FOCUS: Record<string, Region[]> = {
   'front-raise': ['Deltoide anterior'],
   'rear-delt-fly': ['Deltoide posterior'],
   'machine-rear-delt-fly': ['Deltoide posterior'],
-  'face-pull': ['Deltoide posterior', 'Espalda alta'],
-  'upright-row': ['Deltoide lateral', 'Espalda alta'],
+  'face-pull': ['Deltoide posterior', 'Espalda media'],
+  'upright-row': ['Deltoide lateral'],
 
   'hammer-curl': ['Braquial'],
   'incline-db-curl': ['Bíceps cabeza larga'],
@@ -245,8 +246,8 @@ export const REGION_FOCUS: Record<string, Region[]> = {
 }
 
 const PULL_GRIPS: Partial<Record<Grip, Region[]>> = {
-  abierto: ['Espalda alta', 'Dorsal', 'Deltoide posterior'],
-  prono: ['Espalda alta', 'Dorsal', 'Deltoide posterior'],
+  abierto: ['Espalda media', 'Dorsal', 'Deltoide posterior'],
+  prono: ['Espalda media', 'Dorsal', 'Deltoide posterior'],
   cerrado: ['Dorsal'],
   neutro: ['Dorsal'],
   supino: ['Dorsal', 'Bíceps cabeza corta'],
@@ -315,7 +316,7 @@ export function exerciseRegions(ex: Pick<Exercise, 'id' | 'muscleGroup'> | undef
   return out
 }
 
-const LOWER_GROUPS: MuscleGroup[] = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Gemelos']
+const LOWER_GROUPS: MuscleGroup[] = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Gemelos', 'Aductores', 'Lumbar']
 
 function isTracked(m: MuscleGroup): m is TrackedMuscle {
   return (TRACKED_MUSCLES as readonly string[]).includes(m)
@@ -343,4 +344,20 @@ export function defaultIncrementKg(equipment: Equipment | undefined, lower: bool
     default:
       return 2.5
   }
+}
+
+/** Zona del dibujo del cuerpo: una parte de músculo o, si el músculo no tiene partes, el músculo entero. */
+export type BodyZone = Region | Exclude<TrackedMuscle, keyof typeof REGIONS>
+
+/** Músculo al que pertenece una zona del dibujo. */
+export function zoneMuscle(z: BodyZone): TrackedMuscle {
+  for (const [m, rs] of Object.entries(REGIONS) as [TrackedMuscle, readonly Region[]][]) if (rs.includes(z as Region)) return m
+  return z as TrackedMuscle
+}
+
+/** Peso de cada zona del dibujo en un ejercicio (partes según ejercicio y agarre; músculos sin partes, enteros). */
+export function zoneWeights(ex: Pick<Exercise, 'id' | 'muscleGroup'> | undefined, exerciseId: string, grip?: Grip | null): Partial<Record<BodyZone, number>> {
+  const out: Partial<Record<BodyZone, number>> = { ...exerciseRegions(ex, exerciseId, grip) }
+  for (const [m, w] of Object.entries(exerciseProfile(ex, exerciseId).muscles) as [TrackedMuscle, number][]) if (!(m in REGIONS)) out[m as BodyZone] = w
+  return out
 }

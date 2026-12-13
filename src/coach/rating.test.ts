@@ -140,8 +140,8 @@ describe('partes hechas según el agarre', () => {
   it('jalón cerrado suma al dorsal y abierto reparte con la espalda alta; el calentamiento no cuenta', () => {
     expect(loggedRegionSets([w(8, 'cerrado')], exMap, 0, Infinity).Dorsal).toBe(2)
     const open = loggedRegionSets([w(8, 'abierto')], exMap, 0, Infinity)
-    expect(open['Espalda alta']).toBeGreaterThan(0)
-    expect((open.Dorsal ?? 0) + (open['Espalda alta'] ?? 0)).toBeCloseTo(2)
+    expect(open['Espalda media']).toBeGreaterThan(0)
+    expect((open.Dorsal ?? 0) + (open['Espalda media'] ?? 0)).toBeCloseTo(2)
   })
 
   it('historial semanal de un músculo, la semana actual al final', () => {
@@ -151,19 +151,32 @@ describe('partes hechas según el agarre', () => {
   })
 })
 
-describe('lo planificado sale de lo que haces de verdad', () => {
-  it('si en la rutina hiciste más series o añadiste ejercicios, la semana lo cuenta', () => {
-    const torso = routine('torso', [re('bench-press', 3)])
-    const s = (): WorkoutSet => ({ id: 's', type: 'normal', weightKg: 80, reps: 10, completed: true, previous: null })
-    const last: Workout = {
-      id: 'w', routineId: 'torso', name: '', status: 'finished', startedAt: 1, finishedAt: 2, notes: '', createdAt: 0, updatedAt: 0,
-      exercises: [
-        { id: 'a', exerciseId: 'bench-press', restSeconds: 90, notes: '', sets: [s(), s(), s(), s(), s(), { ...s(), type: 'warmup' }] },
-        { id: 'b', exerciseId: 'cable-crossover', restSeconds: 90, notes: '', sets: [s(), s()] },
-      ],
-    }
-    const plan = [{ routineId: 'torso', timesPerWeek: 2 }]
-    expect(rateWeek(plan, [torso], exMap, 'hipertrofia').muscles.find((m) => m.muscle === 'Pecho')!.sets).toBe(6)
-    expect(rateWeek(plan, [torso], exMap, 'hipertrofia', [last]).muscles.find((m) => m.muscle === 'Pecho')!.sets).toBe(14)
+describe('la semana valorada son las series apuntadas', () => {
+  const s = (type: WorkoutSet['type'] = 'normal'): WorkoutSet => ({ id: 's', type, weightKg: 80, reps: 10, completed: true, previous: null })
+  const day = (d: number) => new Date(2026, 11, d, 18).getTime()
+  const torso = routine('torso', [re('bench-press', 3)])
+  const w = (d: number, extra = false): Workout => ({
+    id: 'w' + d, routineId: 'torso', name: '', status: 'finished', startedAt: day(d), finishedAt: day(d), notes: '', createdAt: 0, updatedAt: 0,
+    exercises: [
+      { id: 'a', exerciseId: 'bench-press', restSeconds: 90, notes: '', sets: [s(), s(), s(), s(), s(), s('warmup')] },
+      ...(extra ? [{ id: 'b', exerciseId: 'cable-crossover', restSeconds: 90, notes: '', sets: [s(), s()] }] : []),
+    ],
+  })
+
+  it('cuenta lo apuntado (series extra y ejercicios añadidos) y coincide con la gráfica de semanas', () => {
+    const workouts = [w(1, true), w(3)] // semana del 30 nov
+    const rated = rateWeek([], [torso], exMap, 'hipertrofia', { from: day(0), workouts })
+    const pecho = rated.muscles.find((m) => m.muscle === 'Pecho')!
+    expect(pecho.sets).toBe(12)
+    expect(pecho.frequency).toBe(2)
+    expect(rated.basis).toBe('logged')
+    const hist = weeklyMuscleHistory(workouts, exMap, 'Pecho', 2, day(8))
+    expect(hist[0].sets).toBe(pecho.sets)
+  })
+
+  it('sin semanas con entrenos valora el plan (plantillas)', () => {
+    const rated = rateWeek([{ routineId: 'torso', timesPerWeek: 2 }], [torso], exMap, 'hipertrofia', null)
+    expect(rated.basis).toBe('planned')
+    expect(rated.muscles.find((m) => m.muscle === 'Pecho')!.sets).toBe(6)
   })
 })

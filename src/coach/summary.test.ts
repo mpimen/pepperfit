@@ -8,6 +8,8 @@ const week = (levels: Partial<Record<string, WeekMuscle['level']>>): WeekRating 
   findings: [],
   range: [10, 20],
   sessions: 3,
+  basis: 'planned',
+  from: null,
   muscles: Object.entries(levels).map(([muscle, level]) => ({ muscle, level, sets: 0, frequency: 0, status: 'low', regions: [] }) as unknown as WeekMuscle),
 })
 

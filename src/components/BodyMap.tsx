@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { TrackedMuscle } from '../coach/muscles'
+import { zoneMuscle, type BodyZone, type TrackedMuscle } from '../coach/muscles'
 import type { Finding } from '../coach/rating'
 
 export type BodySex = 'hombre' | 'mujer'
@@ -110,30 +110,42 @@ function Zone({
   )
 }
 
+/** Cada zona es una parte del músculo (o el músculo, si no tiene partes); quien dibuja decide su color. */
+export type ZoneFn = (zone: BodyZone, children: (fill: string) => ReactNode) => ReactNode
+
 export function Front({ b, sex, zone }: { b: Shape; sex: BodySex; zone: ZoneFn }) {
   const f = sex === 'mujer' ? 4 : 0
   return (
     <>
-      {zone('Hombros', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh - 1)} cy={64} rx={9.5} ry={11} fill={fill} />))}
-      {zone('Pecho', (fill) =>
+      {zone('Trapecio', (fill) => both((s) => <path key={s} d={`M${X(s, 6.5)},44 L${X(s, b.sh - 8)},55 L${X(s, 6.5)},55 Z`} fill={fill} />))}
+      {zone('Deltoide anterior', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh - 4)} cy={66} rx={6} ry={10.5} fill={fill} />))}
+      {zone('Deltoide lateral', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh + 3)} cy={64} rx={5} ry={10} fill={fill} />))}
+      {zone('Pecho superior', (fill) =>
+        both((s) => <path key={s} d={`M${X(s, 2)},${58 + f} L${X(s, b.chest - 5)},${59 + f} Q${X(s, b.chest)},${64 + f} ${X(s, b.chest - 1)},${71 + f} L${X(s, 2)},${71 + f} Z`} fill={fill} />),
+      )}
+      {zone('Pecho medio', (fill) =>
+        both((s) => <path key={s} d={`M${X(s, 2)},${72.5 + f} L${X(s, b.chest - 1)},${72.5 + f} Q${X(s, b.chest + 1)},${77 + f} ${X(s, b.chest - 2)},${82 + f} L${X(s, 2)},${82 + f} Z`} fill={fill} />),
+      )}
+      {zone('Pecho inferior', (fill) =>
+        both((s) => <path key={s} d={`M${X(s, 2)},${83.5 + f} L${X(s, b.chest - 2)},${83.5 + f} Q${X(s, 14)},${98 + f} ${X(s, 2)},${90 + f} Z`} fill={fill} />),
+      )}
+      {zone('Bíceps cabeza corta', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh - 1, 80]} b={[b.sh + 4, 118]} w={5.5} fill={fill} />))}
+      {zone('Bíceps cabeza larga', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 4, 79]} b={[b.sh + 8.5, 117]} w={5.5} fill={fill} />))}
+      {zone('Braquial', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 5, 120]} b={[b.sh + 8, 131]} w={8} fill={fill} />))}
+      {zone('Antebrazo', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 9.5, 144]} b={[b.sh + 13, 186]} w={10} fill={fill} />))}
+      {zone('Recto abdominal', (fill) => <rect x={CX - (sex === 'mujer' ? 9 : 11)} y={100 + f} width={sex === 'mujer' ? 18 : 22} height={68 - f} rx={7} fill={fill} />)}
+      {zone('Oblicuos', (fill) => both((s) => <Bar key={s} s={s} a={[(sex === 'mujer' ? 14 : 16.5), 108 + f]} b={[(sex === 'mujer' ? 15 : 18), 156]} w={6} fill={fill} />))}
+      {zone('Aductores', (fill) => both((s) => <Bar key={s} s={s} a={[6.5, 198]} b={[11, 236]} w={7} fill={fill} />))}
+      {zone('Vastos', (fill) =>
         both((s) => (
-          <path
-            key={s}
-            d={`M${X(s, 2)},${58 + f} L${X(s, b.chest - 4)},${60 + f} Q${X(s, b.chest + 1)},${74 + f} ${X(s, b.chest - 3)},${88 + f} Q${X(s, 14)},${98 + f} ${X(s, 2)},${90 + f} Z`}
-            fill={fill}
-          />
+          <g key={s}>
+            <Bar s={s} a={[b.hip - 5, 204]} b={[20, 254]} w={7} fill={fill} />
+            <Bar s={s} a={[11, 236]} b={[12.5, 260]} w={8} fill={fill} />
+          </g>
         )),
       )}
-      {zone('Bíceps', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 1, 78]} b={[b.sh + 6, 122]} w={11} fill={fill} />))}
-      {zone('Antebrazo', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 9.5, 144]} b={[b.sh + 13, 186]} w={10} fill={fill} />))}
-      {zone('Abdominales', (fill) => (
-        <>
-          {/* recto abdominal */}
-          <rect x={CX - (sex === 'mujer' ? 10 : 12)} y={100 + f} width={sex === 'mujer' ? 20 : 24} height={68 - f} rx={7} fill={fill} />
-        </>
-      ))}
-      {zone('Cuádriceps', (fill) => both((s) => <Bar key={s} s={s} a={[b.hip - 12, 200]} b={[15.5, 256]} w={b.thigh - 7} fill={fill} />))}
-      {zone('Gemelos', (fill) => both((s) => <Bar key={s} s={s} a={[17.5, 284]} b={[16, 316]} w={9} fill={fill} />))}
+      {zone('Recto femoral', (fill) => both((s) => <Bar key={s} s={s} a={[b.hip - 13, 200]} b={[15.5, 250]} w={7} fill={fill} />))}
+      {zone('Gastrocnemio', (fill) => both((s) => <Bar key={s} s={s} a={[17.5, 284]} b={[16, 316]} w={9} fill={fill} />))}
     </>
   )
 }
@@ -141,30 +153,25 @@ export function Front({ b, sex, zone }: { b: Shape; sex: BodySex; zone: ZoneFn }
 export function Back({ b, zone }: { b: Shape; zone: ZoneFn }) {
   return (
     <>
-      {zone('Espalda', (fill) => (
-        <>
-          <path d={`M${CX},44 L${X(1, b.sh - 7)},57 L${CX},102 L${X(-1, b.sh - 7)},57 Z`} fill={fill} />
-          {both((s) => (
-            <path
-              key={s}
-              d={`M${X(s, 4)},86 L${X(s, b.chest - 2)},76 Q${X(s, b.chest - 2)},112 ${X(s, b.waist + 1)},140 L${X(s, 4)},150 Z`}
-              fill={fill}
-            />
-          ))}
-          <rect x={CX - 8} y={150} width={16} height={22} rx={5} fill={fill} />
-        </>
-      ))}
-      {zone('Hombros', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh - 1)} cy={64} rx={9.5} ry={11} fill={fill} />))}
-      {zone('Tríceps', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 1, 76]} b={[b.sh + 6.5, 124]} w={12} fill={fill} />))}
+      {zone('Dorsal', (fill) =>
+        both((s) => <path key={s} d={`M${X(s, 9)},92 L${X(s, b.chest - 2)},76 Q${X(s, b.chest - 2)},112 ${X(s, b.waist + 1)},140 L${X(s, 9)},128 Z`} fill={fill} />),
+      )}
+      {zone('Espalda media', (fill) => <path d={`M${X(-1, 10)},71 L${X(1, 10)},71 L${X(1, b.chest - 8)},78 L${CX},104 L${X(-1, b.chest - 8)},78 Z`} fill={fill} />)}
+      {zone('Trapecio', (fill) => <path d={`M${CX},44 L${X(1, b.sh - 7)},57 L${X(1, 9)},69.5 L${X(-1, 9)},69.5 L${X(-1, b.sh - 7)},57 Z`} fill={fill} />)}
+      {zone('Lumbar', (fill) => <rect x={CX - 8} y={130} width={16} height={40} rx={5} fill={fill} />)}
+      {zone('Deltoide posterior', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh - 4)} cy={66} rx={6} ry={10.5} fill={fill} />))}
+      {zone('Deltoide lateral', (fill) => both((s) => <ellipse key={s} cx={X(s, b.sh + 3)} cy={64} rx={5} ry={10} fill={fill} />))}
+      {zone('Tríceps cabeza larga', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh - 1, 78]} b={[b.sh + 3.5, 124]} w={6} fill={fill} />))}
+      {zone('Tríceps cabezas lateral y medial', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 4.5, 76]} b={[b.sh + 9, 122]} w={6} fill={fill} />))}
       {zone('Antebrazo', (fill) => both((s) => <Bar key={s} s={s} a={[b.sh + 9.5, 144]} b={[b.sh + 13, 186]} w={10} fill={fill} />))}
-      {zone('Glúteos', (fill) => both((s) => <ellipse key={s} cx={X(s, b.hip / 2 + 1)} cy={190} rx={b.hip / 2} ry={15} fill={fill} />))}
+      {zone('Glúteo mayor', (fill) => both((s) => <ellipse key={s} cx={X(s, b.hip / 2 + 1)} cy={191} rx={b.hip / 2} ry={14} fill={fill} />))}
+      {zone('Glúteo medio', (fill) => both((s) => <ellipse key={s} cx={X(s, b.hip - 6)} cy={174} rx={7} ry={6} fill={fill} />))}
       {zone('Isquiotibiales', (fill) => both((s) => <Bar key={s} s={s} a={[b.hip - 12.5, 214]} b={[15.5, 260]} w={b.thigh - 8} fill={fill} />))}
-      {zone('Gemelos', (fill) => both((s) => <Bar key={s} s={s} a={[15, 282]} b={[14, 320]} w={14} fill={fill} />))}
+      {zone('Gastrocnemio', (fill) => both((s) => <Bar key={s} s={s} a={[15, 282]} b={[14, 306]} w={14} fill={fill} />))}
+      {zone('Sóleo', (fill) => both((s) => <Bar key={s} s={s} a={[14, 308]} b={[13.5, 324]} w={10} fill={fill} />))}
     </>
   )
 }
-
-export type ZoneFn = (muscle: TrackedMuscle, children: (fill: string) => ReactNode) => ReactNode
 
 /** Cuerpo de frente y de espalda con cada músculo coloreado por su valoración. Tocar un músculo lo selecciona. */
 export function BodyMap({
@@ -180,8 +187,8 @@ export function BodyMap({
 }) {
   const data = new Map(muscles.map((m) => [m.muscle, m]))
   const b = BODY[sex]
-  const zone: ZoneFn = (muscle, children) => (
-    <Zone key={muscle} muscle={muscle} data={data} selected={selected} onSelect={onSelect}>
+  const zone: ZoneFn = (z, children) => (
+    <Zone key={z} muscle={zoneMuscle(z)} data={data} selected={selected} onSelect={onSelect}>
       {children}
     </Zone>
   )
